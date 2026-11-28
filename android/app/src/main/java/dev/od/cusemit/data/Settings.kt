@@ -111,7 +111,9 @@ data class ClockSettings(
     // Room light (Android only, never synced): overrides brightnessMode while on.
     val lightSensor: Boolean = false,
     val lightPoints: List<LightPoint> = DEFAULT_LIGHT_POINTS,
-    val lightScreen: Boolean = true,
+    // Off by default: on AMOLED the picture dim already lowers the light, and many
+    // people keep the system at full brightness.
+    val lightScreen: Boolean = false,
     val lightReaction: Double = 3.0,
     // Fonts
     val savedFonts: List<String> = emptyList(),
@@ -247,7 +249,7 @@ fun ClockSettings.putJson(o: JSONObject, key: String) {
         "brightnessLongitude" -> o.put(key, brightnessLongitude ?: JSONObject.NULL)
         "lightSensor" -> o.put(key, lightSensor)
         "lightPoints" -> o.put(key, lightPointsJson(lightPoints))
-        "lightScreen" -> o.put(key, lightScreen)
+        "lightScreenControl" -> o.put(key, lightScreen)
         "lightReaction" -> o.put(key, lightReaction)
         "savedFonts" -> o.put(key, JSONArray(savedFonts))
         "hiddenCuratedFonts" -> o.put(key, JSONArray(hiddenCuratedFonts))
@@ -279,7 +281,7 @@ val ALL_SETTINGS_KEYS = listOf(
     "amoledSaverMode", "amoledMeshType", "brightnessMode", "brightnessFixedLevel",
     "brightnessDayLevel", "brightnessNightLevel", "brightnessTransition",
     "brightnessPoints", "brightnessLatitude", "brightnessLongitude", "lightSensor",
-    "lightPoints", "lightScreen", "lightReaction", "savedFonts",
+    "lightPoints", "lightScreenControl", "lightReaction", "savedFonts",
     "hiddenCuratedFonts", "topText", "bottomText", "topTextSize", "bottomTextSize",
     "topTextColor", "bottomTextColor", "showTopText", "showBottomText", "tabularNums",
     "tabularNumsFallback", "timers",
@@ -371,7 +373,7 @@ fun settingsFromJson(o: JSONObject, base: ClockSettings = ClockSettings()): Cloc
         else base.brightnessLongitude,
         lightSensor = o.bool("lightSensor", base.lightSensor),
         lightPoints = sanitizeLightPoints(o.optJSONArray("lightPoints")) ?: base.lightPoints,
-        lightScreen = o.bool("lightScreen", base.lightScreen),
+        lightScreen = o.bool("lightScreenControl", base.lightScreen),
         lightReaction = o.num("lightReaction", base.lightReaction),
         savedFonts = o.strings("savedFonts") ?: base.savedFonts,
         hiddenCuratedFonts = o.strings("hiddenCuratedFonts") ?: base.hiddenCuratedFonts,

@@ -24,11 +24,14 @@ data class LightPoint(val id: String, val lux: Double, val screen: Int, val pict
 const val MAX_LUX = 10_000.0
 const val MIN_SCREEN = 1
 
-/** A dark bedroom, an evening lamp, a lit office, daylight by a window. */
+/**
+ * A dark bedroom, an evening lamp, a lit office, daylight by a window. The
+ * picture levels assume the screen itself stays at full brightness.
+ */
 val DEFAULT_LIGHT_POINTS = listOf(
-    LightPoint("lp-dark", 0.0, 3, 45),
-    LightPoint("lp-dim", 30.0, 20, 100),
-    LightPoint("lp-room", 300.0, 55, 100),
+    LightPoint("lp-dark", 0.0, 3, 15),
+    LightPoint("lp-dim", 30.0, 20, 45),
+    LightPoint("lp-room", 300.0, 55, 80),
     LightPoint("lp-day", 3000.0, 100, 100),
 )
 

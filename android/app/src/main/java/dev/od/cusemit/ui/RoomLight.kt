@@ -244,7 +244,7 @@ fun RoomLightSection(s: ClockSettings) {
         )
     }
 
-    Section("Your light curve", "Each point says: at this much light, use this screen and picture brightness. Tap a point on the chart to edit it.") {
+    Section("Your light curve", "Each point says: at this much light, use this brightness. Tap a point on the chart to edit it.") {
         LightCurve(s.lightPoints, lux, selected) { selected = it }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             if (s.lightScreen) LegendDot(C.Primary, "Screen")
@@ -304,7 +304,7 @@ fun RoomLightSection(s: ClockSettings) {
     Section("Behavior") {
         Toggle(
             "Set screen brightness", s.lightScreen, { set { copy(lightScreen = it) } },
-            "Off: only the picture dims, and Android keeps control of the screen.",
+            "Off: only the picture dims. On an AMOLED screen that already lowers the light, so this is usually enough.",
         )
         Range("Reaction time", s.lightReaction.coerceIn(1.0, 30.0), { set { copy(lightReaction = it) } }, 1.0, 30.0, suffix = " s")
         Note("How long the light must stay changed before brightness follows, so a passing shadow doesn't make the clock flicker.")
