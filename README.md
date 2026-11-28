@@ -98,3 +98,19 @@ The canonical site is `https://cusemit.o-d.dev/`. Initial HTML includes the page
 The same endpoint works with `npm run dev` and `npm run preview`. Static hosting alone cannot run it. Deploy this repository to Vercel with its root `api/` directory, not only `dist/`. The generated static `public/og-image.png` is a fallback if rendering fails. The service worker excludes API requests so image navigation cannot return cached app HTML.
 
 The image renderer is pinned to `@vercel/og` 0.8.6: version 1.0.2 failed during native Node ESM initialization (`Dynamic require of "fs" is not supported`). No remote fonts or images are fetched when rendering a card.
+
+## Android app
+
+`android/` holds a native Android version (Kotlin and Jetpack Compose, no WebView) with the same features: the clock and its styling, backgrounds, brightness curves, AMOLED protection, timers with alarms, voice and hands-free timers, and sync codes that work in both directions with the web app.
+
+```sh
+cd android
+./gradlew :app:assembleDebug          # APK in app/build/outputs/apk/debug
+./gradlew :app:connectedDebugAndroidTest   # smoke tests on a connected device or emulator
+```
+
+- Needs JDK 17 or newer and the Android SDK (platform 37). Opening `android/` in Android Studio sets both up.
+- The first build downloads the sherpa-onnx runtime (49 MB, checked against a pinned SHA-256). The wake-word model is copied from `public/voice/sherpa`.
+- Sync uses `VITE_CONVEX_URL` from `.env.local`, or `-PconvexUrl=...`. Without it the app builds with sync switched off.
+- `node android/scripts/generate.mjs` regenerates the icons and color palette from `lucide-react` and `tailwindcss`.
+- Installed builds update themselves from About → Updates. Releases come from `android-vX.Y.Z` tags, built and signed by `.github/workflows/android.yml`; the steps are in `android/AGENTS.md`.

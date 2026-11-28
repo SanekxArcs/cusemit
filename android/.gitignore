@@ -1,0 +1,13 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+# Downloaded on first build (see app/build.gradle.kts).
+app/libs/*.aar
+# The release signing key never goes into git (see AGENTS.md).
+*.p12
+*.jks
+*.keystore
+keystore.properties
