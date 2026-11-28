@@ -108,6 +108,11 @@ data class ClockSettings(
     val brightnessPoints: List<BrightnessPoint> = DEFAULT_BRIGHTNESS_POINTS,
     val brightnessLatitude: Double? = null,
     val brightnessLongitude: Double? = null,
+    // Room light (Android only, never synced): overrides brightnessMode while on.
+    val lightSensor: Boolean = false,
+    val lightPoints: List<LightPoint> = DEFAULT_LIGHT_POINTS,
+    val lightScreen: Boolean = true,
+    val lightReaction: Double = 3.0,
     // Fonts
     val savedFonts: List<String> = emptyList(),
     val hiddenCuratedFonts: List<String> = emptyList(),
@@ -240,6 +245,10 @@ fun ClockSettings.putJson(o: JSONObject, key: String) {
         "brightnessPoints" -> o.put(key, brightnessPointsJson(brightnessPoints))
         "brightnessLatitude" -> o.put(key, brightnessLatitude ?: JSONObject.NULL)
         "brightnessLongitude" -> o.put(key, brightnessLongitude ?: JSONObject.NULL)
+        "lightSensor" -> o.put(key, lightSensor)
+        "lightPoints" -> o.put(key, lightPointsJson(lightPoints))
+        "lightScreen" -> o.put(key, lightScreen)
+        "lightReaction" -> o.put(key, lightReaction)
         "savedFonts" -> o.put(key, JSONArray(savedFonts))
         "hiddenCuratedFonts" -> o.put(key, JSONArray(hiddenCuratedFonts))
         "topText" -> o.put(key, topText)
@@ -269,7 +278,8 @@ val ALL_SETTINGS_KEYS = listOf(
     "autoHideControls", "ampmPosition", "pulseColon", "enableAMOLEDSaver",
     "amoledSaverMode", "amoledMeshType", "brightnessMode", "brightnessFixedLevel",
     "brightnessDayLevel", "brightnessNightLevel", "brightnessTransition",
-    "brightnessPoints", "brightnessLatitude", "brightnessLongitude", "savedFonts",
+    "brightnessPoints", "brightnessLatitude", "brightnessLongitude", "lightSensor",
+    "lightPoints", "lightScreen", "lightReaction", "savedFonts",
     "hiddenCuratedFonts", "topText", "bottomText", "topTextSize", "bottomTextSize",
     "topTextColor", "bottomTextColor", "showTopText", "showBottomText", "tabularNums",
     "tabularNumsFallback", "timers",
@@ -359,6 +369,10 @@ fun settingsFromJson(o: JSONObject, base: ClockSettings = ClockSettings()): Cloc
         brightnessLongitude = if (o.has("brightnessLongitude"))
             (o.opt("brightnessLongitude") as? Number)?.toDouble()?.takeIf { it.isFinite() }
         else base.brightnessLongitude,
+        lightSensor = o.bool("lightSensor", base.lightSensor),
+        lightPoints = sanitizeLightPoints(o.optJSONArray("lightPoints")) ?: base.lightPoints,
+        lightScreen = o.bool("lightScreen", base.lightScreen),
+        lightReaction = o.num("lightReaction", base.lightReaction),
         savedFonts = o.strings("savedFonts") ?: base.savedFonts,
         hiddenCuratedFonts = o.strings("hiddenCuratedFonts") ?: base.hiddenCuratedFonts,
         topText = o.str("topText", base.topText),

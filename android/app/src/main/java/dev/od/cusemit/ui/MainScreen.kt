@@ -251,7 +251,9 @@ fun MainScreen() {
             minuteTick++
         }
     }
-    val brightness = remember(s, minuteTick) { brightnessNow(s, Calendar.getInstance()) }
+    val roomLevels = RoomLight(s, panel == "brightness", reducedMotion)
+    val timeBrightness = remember(s, minuteTick) { brightnessNow(s, Calendar.getInstance()) }
+    val brightness = roomLevels?.picture ?: timeBrightness
     val dim by animateFloatAsState(
         (1 - brightness / 100).toFloat().coerceIn(0f, 0.95f),
         tween(if (reducedMotion) 0 else 2000, easing = LinearEasing), label = "dim",

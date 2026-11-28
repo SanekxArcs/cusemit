@@ -98,7 +98,7 @@ fun PanelContent(panel: String, short: Boolean, onClose: () -> Unit) {
     when (panel) {
         "voice" -> PanelShell("Voice", "Start a timer by saying it out loud.", short, onClose) { VoiceSettings() }
         "amoled" -> PanelShell("AMOLED", "Pure black and gentle movement to protect OLED screens.", short, onClose) { AmoledPanel(s) }
-        "brightness" -> PanelShell("Brightness", "Dim the clock by hand, with the sun, or on your own curve.", short, onClose) { BrightnessPanel(s) }
+        "brightness" -> PanelShell("Brightness", "Dim the clock by hand, with the sun, on your own curve, or by the room light.", short, onClose) { BrightnessPanel(s) }
         "background" -> PanelShell("Background", "Set the scene behind the time.", short, onClose) { BackgroundPanel(s) }
         "clock" -> PanelShell("Clock", "Choose the typeface, weight and color of the time.", short, onClose) { ClockPanel(s) }
         "display" -> PanelShell("Display", "Decide what the clock shows and how it moves.", short, onClose) { DisplayPanel(s) }

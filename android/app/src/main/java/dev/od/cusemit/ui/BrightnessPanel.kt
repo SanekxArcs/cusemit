@@ -255,10 +255,21 @@ fun BrightnessPanel(s: ClockSettings) {
         }
     }
 
+    // "Light" is stored apart from brightnessMode: the web app has no light
+    // sensor, so the synced mode stays a time-based one it understands.
+    val lightAvailable = remember { hasLightSensor(context) }
+    val followingLight = lightAvailable && s.lightSensor
     Segments(
-        listOf("off" to "Off", "fixed" to "Fixed", "sun" to "Sun", "custom" to "Custom"), s.brightnessMode,
-        { set { copy(brightnessMode = it) } }, "Dimming",
+        listOf("off" to "Off", "fixed" to "Fixed", "sun" to "Sun", "custom" to "Custom") +
+            (if (lightAvailable) listOf("light" to "Light") else emptyList()),
+        if (followingLight) "light" else s.brightnessMode,
+        { mode -> set { if (mode == "light") copy(lightSensor = true) else copy(lightSensor = false, brightnessMode = mode) } },
+        "Dimming",
     )
+    if (followingLight) {
+        RoomLightSection(s)
+        return
+    }
     if (s.brightnessMode == "off") {
         Note("The clock stays at full brightness. Dimming darkens the picture inside the app; it does not change your device's brightness setting.")
         return
