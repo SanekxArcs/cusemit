@@ -51,14 +51,24 @@ export function InfoDialog({
           features cannot guarantee against burn-in.
         </p>
       </Section>
-      <a
-        className="ui-button ui-button-outline"
-        href="https://github.com/SanekxArcs/cusemit"
-        target="_blank"
-        rel="noreferrer"
-      >
-        View source <ExternalLink size={15} />
-      </a>
+      <div className="flex flex-wrap gap-2">
+        <a
+          className="ui-button ui-button-outline"
+          href="https://github.com/SanekxArcs/cusemit"
+          target="_blank"
+          rel="noreferrer"
+        >
+          View source <ExternalLink size={15} />
+        </a>
+        <a
+          className="ui-button ui-button-outline"
+          href="https://pay.o-d.dev/?project=cusemit&lang=en"
+          target="_blank"
+          rel="noopener"
+        >
+          Leave a tip <ExternalLink size={15} />
+        </a>
+      </div>
     </Panel>
   );
 }

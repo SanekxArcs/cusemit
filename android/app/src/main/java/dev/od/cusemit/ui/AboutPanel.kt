@@ -124,6 +124,10 @@ fun AboutPanel() {
             { openUrl(context, "https://github.com/SanekxArcs/cusemit") }, kind = ButtonKind.Default,
             icon = Lucide.ExternalLink, label = "View source",
         )
+        UiButton(
+            { openUrl(context, "https://pay.o-d.dev/?project=cusemit&lang=en") }, kind = ButtonKind.Default,
+            icon = Lucide.ExternalLink, label = "Leave a tip",
+        )
     }
     UpdateSection()
     SyncSection()
