@@ -7,9 +7,14 @@ type VoiceState = {
   checking: boolean;
   error: string;
   holdToTalk: boolean;
+  /** Tap to talk only: the recording ends by itself after this much silence. */
+  autoStop: boolean;
+  autoStopMs: number;
   setKey: (apiKey: string, verified?: boolean) => void;
   checkKey: () => Promise<void>;
   setHoldToTalk: (value: boolean) => void;
+  setAutoStop: (value: boolean) => void;
+  setAutoStopMs: (value: number) => void;
 };
 
 const KEY_STORAGE = 'app.clock.voice.key.v1';
@@ -21,6 +26,11 @@ function readStorage(key: string): string {
     return '';
   }
 }
+function writeStorage(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
 
 export const useVoiceStore = create<VoiceState>((set, get) => ({
   apiKey: readStorage(KEY_STORAGE),
@@ -28,6 +38,11 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
   checking: false,
   error: '',
   holdToTalk: readStorage('app.clock.voice.hold') === 'true',
+  autoStop: readStorage('app.clock.voice.autostop') !== 'false',
+  autoStopMs: Math.max(
+    1000,
+    Math.min(5000, Number(readStorage('app.clock.voice.autostop.ms')) || 2000)
+  ),
   setKey: (value, verified = false) => {
     request?.abort();
     request = null;
@@ -82,10 +97,16 @@ export const useVoiceStore = create<VoiceState>((set, get) => ({
       }
     }
   },
+  setAutoStop: (autoStop) => {
+    set({ autoStop });
+    writeStorage('app.clock.voice.autostop', String(autoStop));
+  },
+  setAutoStopMs: (autoStopMs) => {
+    set({ autoStopMs });
+    writeStorage('app.clock.voice.autostop.ms', String(autoStopMs));
+  },
   setHoldToTalk: (holdToTalk) => {
     set({ holdToTalk });
-    try {
-      localStorage.setItem('app.clock.voice.hold', String(holdToTalk));
-    } catch {}
+    writeStorage('app.clock.voice.hold', String(holdToTalk));
   },
 }));

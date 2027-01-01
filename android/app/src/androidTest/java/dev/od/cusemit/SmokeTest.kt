@@ -105,4 +105,47 @@ class SmokeTest {
             assertEquals(androidx.lifecycle.Lifecycle.State.RESUMED, scenario.state)
         }
     }
+
+    /** Swipes between the clock and the timers, then lets them take turns. */
+    @Test
+    fun timersFillTheScreen() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            SystemClock.sleep(1500)
+            fun settings(change: dev.od.cusemit.data.ClockSettings.() -> dev.od.cusemit.data.ClockSettings) =
+                instrumentation.runOnMainSync { dev.od.cusemit.data.SettingsStore.updateNow(change) }
+            settings {
+                copy(
+                    timers = listOf(
+                        dev.od.cusemit.data.TimerConfig(id = "tea", label = "Чай", minutes = 10),
+                        dev.od.cusemit.data.TimerConfig(id = "oven", label = "The very long name of a timer for the oven", hours = 1),
+                    ),
+                )
+            }
+            instrumentation.runOnMainSync {
+                dev.od.cusemit.data.TimerEngine.sync(dev.od.cusemit.data.SettingsStore.settings.timers)
+                dev.od.cusemit.data.TimerEngine.play("tea")
+                dev.od.cusemit.data.TimerEngine.play("oven")
+            }
+            val width = device.displayWidth
+            val middle = device.displayHeight / 2
+            fun left() = device.swipe(width * 3 / 4, middle, width / 6, middle, 12)
+            shot("30-clock-with-dots")
+            left()
+            shot("31-tea")
+            left()
+            shot("32-oven")
+            settings { copy(orientation = "rotate90", timerScreenClock = true, timerScreenLabelPosition = "bottom") }
+            SystemClock.sleep(11_000)
+            shot("33-oven-rotated-controls-hidden")
+            settings { copy(orientation = "default", timerCarousel = true, timerCarouselClockSeconds = 2.0, timerCarouselTimerSeconds = 2.0) }
+            for (turn in 1..4) {
+                shot("34-carousel-$turn")
+                SystemClock.sleep(1700)
+            }
+            settings { copy(timerCarousel = false, timerScreenTransition = "fade") }
+            instrumentation.runOnMainSync { dev.od.cusemit.data.SettingsStore.resetToDefaults() }
+            shot("35-back-on-the-clock")
+            assertEquals(androidx.lifecycle.Lifecycle.State.RESUMED, scenario.state)
+        }
+    }
 }

@@ -19,6 +19,8 @@ async function setup(page, options = {}) {
       'app.clock.settings.v1',
       JSON.stringify({ autoHideControls: false, animationMode: 'none' })
     );
+    // Most tests end the recording themselves.
+    if (!options.autoStop) localStorage.setItem('app.clock.voice.autostop', 'false');
     window.voiceTest = {
       stopped: 0,
       recordings: 0,
@@ -76,6 +78,8 @@ async function setup(page, options = {}) {
           oscillator.frequency.value = 440;
           oscillator.connect(gain).connect(destination);
           oscillator.start();
+          if (options.speechMs)
+            gain.gain.setValueAtTime(0, context.currentTime + options.speechMs / 1000);
           await context.resume();
           for (const track of destination.stream.getTracks()) {
             const stop = track.stop.bind(track);
@@ -868,3 +872,59 @@ for (const width of [390, 1440]) {
     }
   );
 }
+
+test('a tapped recording ends by itself after the configured silence', async ({
+  page,
+}) => {
+  await setup(page, { realRecorder: true, autoStop: true, speechMs: 1200 });
+  await reply(page);
+  await page.getByRole('button', { name: 'Record command' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Stop & interpret' })
+  ).toBeVisible();
+  await expect(notices(page)).toContainText('Timer started', { timeout: 9000 });
+  expect(await page.evaluate(() => window.voiceTest.stopped)).toBe(1);
+});
+
+test('a tapped recording without speech closes the microphone and sends nothing', async ({
+  page,
+}) => {
+  await setup(page, { realRecorder: true, autoStop: true, silence: true });
+  let requests = 0;
+  await page.route(endpoint, (route) => {
+    requests++;
+    return route.abort();
+  });
+  await page.getByRole('button', { name: 'Record command' }).click();
+  await expect(notices(page)).toContainText('No command heard', {
+    timeout: 9000,
+  });
+  await expect(
+    page.getByRole('button', { name: 'Record command' })
+  ).toBeVisible();
+  expect(requests).toBe(0);
+  expect(await page.evaluate(() => window.voiceTest.stopped)).toBe(1);
+});
+
+test('stop on silence can be tuned, turned off, and is not offered for hold to talk', async ({
+  page,
+}) => {
+  await setup(page, { autoStop: true });
+  await page
+    .getByRole('button', { name: 'Voice settings', exact: true })
+    .click();
+  await expect(
+    page.getByRole('slider', { name: 'Silence before stopping' })
+  ).toBeVisible();
+  await page.getByRole('switch', { name: 'Stop on silence' }).click();
+  await expect(
+    page.getByRole('slider', { name: 'Silence before stopping' })
+  ).toHaveCount(0);
+  expect(
+    await page.evaluate(() => localStorage.getItem('app.clock.voice.autostop'))
+  ).toBe('false');
+  await page.getByRole('switch', { name: 'Hold to talk' }).click();
+  await expect(
+    page.getByRole('switch', { name: 'Stop on silence' })
+  ).toHaveCount(0);
+});

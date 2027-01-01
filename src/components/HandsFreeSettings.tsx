@@ -1,11 +1,12 @@
 import { toast } from 'sonner';
-import { useHandsFreeStore, type WakePhrase } from '@/store/handsFree';
+import { IDLE_MINUTES, useHandsFreeStore, type WakePhrase } from '@/store/handsFree';
 import { useVoiceStore } from '@/store/voice';
 import { primeAlarmAudio } from '@/lib/alarm';
 import { Range, Section, Segments, Toggle } from './ui/controls';
 
 export function HandsFreeSettings() {
-  const { phrase, silenceMs, enabled, update, setEnabled } = useHandsFreeStore();
+  const { phrase, silenceMs, idleMinutes, enabled, update, setEnabled, setIdleMinutes } =
+    useHandsFreeStore();
   const verified = useVoiceStore((state) => state.verified);
   return (
     <Section title="Hands-free · experimental">
@@ -50,6 +51,20 @@ export function HandsFreeSettings() {
           setEnabled(value);
         }}
       />
+      <Segments
+        label="Turn off after silence"
+        value={String(idleMinutes)}
+        columns={3}
+        options={IDLE_MINUTES.map((minutes) => ({
+          value: String(minutes),
+          label: !minutes ? 'Never' : minutes === 60 ? '1 hour' : minutes + ' min',
+        }))}
+        onChange={(value) => setIdleMinutes(Number(value))}
+      />
+      <p className="voice-note">
+        The microphone switches itself off once the room has been quiet this
+        long. Steady noise like a fan counts as quiet.
+      </p>
       <p className="voice-note">
         Waiting audio stays on this device. Only the command after activation is
         sent to Gemini after silence (default 1.5s), or at the 15-second limit.

@@ -219,6 +219,8 @@ suspend fun interpretVoiceTimer(wav: ByteArray, apiKey: String): VoiceTimerComma
 object VoiceStore {
     private const val KEY = "app.clock.voice.key.v1"
     private const val HOLD = "app.clock.voice.hold"
+    private const val AUTO_STOP = "app.clock.voice.autostop"
+    private const val AUTO_STOP_MS = "app.clock.voice.autostop.ms"
     private var request: Job? = null
 
     var apiKey by mutableStateOf("")
@@ -232,9 +234,17 @@ object VoiceStore {
     var holdToTalk by mutableStateOf(false)
         private set
 
+    /** Tap to talk only: the recording ends by itself after this much silence. */
+    var autoStop by mutableStateOf(true)
+        private set
+    var autoStopMs by mutableStateOf(2000)
+        private set
+
     fun init() {
         apiKey = SettingsStore.prefs().getString(KEY, "").orEmpty()
         holdToTalk = SettingsStore.prefs().getBoolean(HOLD, false)
+        autoStop = SettingsStore.prefs().getBoolean(AUTO_STOP, true)
+        autoStopMs = SettingsStore.prefs().getInt(AUTO_STOP_MS, 2000).coerceIn(1000, 5000)
     }
 
     /** Any change to the key needs a fresh check before the microphone shows. */
@@ -296,7 +306,16 @@ object VoiceStore {
         holdToTalk = value
         SettingsStore.prefs().edit().putBoolean(HOLD, value).apply()
     }
+
+    fun updateAutoStop(on: Boolean = autoStop, ms: Int = autoStopMs) {
+        autoStop = on
+        autoStopMs = ms
+        SettingsStore.prefs().edit().putBoolean(AUTO_STOP, on).putInt(AUTO_STOP_MS, ms).apply()
+    }
 }
+
+/** Minutes of silence before hands-free listening turns itself off; 0 is never. */
+val IDLE_MINUTES = listOf(0, 1, 5, 15, 30, 60)
 
 val WAKE_PHRASES = listOf("Computer", "Hey Clock", "One Plus")
 
@@ -308,6 +327,9 @@ object HandsFreeStore {
     var silenceMs by mutableStateOf(1500)
         private set
 
+    var idleMinutes by mutableStateOf(15)
+        private set
+
     /** Never restored: listening needs an explicit opt-in every launch. */
     var enabled by mutableStateOf(false)
 
@@ -316,6 +338,7 @@ object HandsFreeStore {
             val saved = JSONObject(SettingsStore.prefs().getString(KEY, "{}") ?: "{}")
             saved.optString("phrase").takeIf { it in WAKE_PHRASES }?.let { phrase = it }
             (saved.opt("silenceMs") as? Number)?.toInt()?.let { silenceMs = it.coerceIn(1000, 3000) }
+            (saved.opt("idleMinutes") as? Number)?.toInt()?.takeIf { it in IDLE_MINUTES }?.let { idleMinutes = it }
         } catch (_: Exception) {
         }
     }
@@ -325,7 +348,15 @@ object HandsFreeStore {
         phrase = newPhrase
         silenceMs = newSilenceMs
         enabled = false
-        SettingsStore.prefs().edit()
-            .putString(KEY, JSONObject().put("phrase", phrase).put("silenceMs", silenceMs).toString()).apply()
+        save()
     }
+
+    fun updateIdleMinutes(minutes: Int) {
+        idleMinutes = minutes
+        save()
+    }
+
+    private fun save() = SettingsStore.prefs().edit().putString(
+        KEY, JSONObject().put("phrase", phrase).put("silenceMs", silenceMs).put("idleMinutes", idleMinutes).toString(),
+    ).apply()
 }

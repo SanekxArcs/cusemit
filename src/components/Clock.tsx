@@ -48,6 +48,8 @@ interface ClockProps {
   autoFit?: boolean;
   edgePadding?: number;
   driftMargin?: number;
+  /** Keeps labels no wider than the time, so a long one does not shrink it. */
+  narrowLabels?: boolean;
 }
 
 // These three drive themselves per glyph rather than entering as a whole:
@@ -216,8 +218,14 @@ export function Clock(p: ClockProps) {
     const main = line(p.time, 100);
     const lines = [main];
     const center = main.bounds.x + main.bounds.width / 2;
+    const label = (text: string, size: number) => {
+      const natural = line(text, size);
+      return p.narrowLabels && natural.bounds.width > main.bounds.width
+        ? line(text, (size * main.bounds.width) / natural.bounds.width)
+        : natural;
+    };
     const above = (text: string, size = 26, opacity = 0.6, color?: string) => {
-      const l = line(text, size);
+      const l = label(text, size);
       l.glyphs.forEach((glyph) => { glyph.color = color; });
       lines.push(
         translateLine(
@@ -229,7 +237,7 @@ export function Clock(p: ClockProps) {
       );
     };
     const below = (text: string, size = 26, opacity = 0.6, color?: string) => {
-      const l = line(text, size);
+      const l = label(text, size);
       l.glyphs.forEach((glyph) => { glyph.color = color; });
       lines.push(
         translateLine(
@@ -279,6 +287,7 @@ export function Clock(p: ClockProps) {
     p.showBottomText,
     p.tabularNums,
     p.tabularNumsFallback,
+    p.narrowLabels,
     p.refreshKey,
     fontVersion,
   ]);

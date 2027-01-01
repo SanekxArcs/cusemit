@@ -96,8 +96,8 @@ android {
         applicationId = "dev.od.cusemit"
         minSdk = 26
         targetSdk = 36
-        versionCode = tagVersion?.let { (major, minor, patch) -> major * 10000 + minor * 100 + patch } ?: 10400
-        versionName = tagVersion?.let { (major, minor, patch) -> "$major.$minor.$patch" } ?: "1.4.0"
+        versionCode = tagVersion?.let { (major, minor, patch) -> major * 10000 + minor * 100 + patch } ?: 10500
+        versionName = tagVersion?.let { (major, minor, patch) -> "$major.$minor.$patch" } ?: "1.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "CONVEX_URL", "\"${convexUrl()}\"")
         ndk {
@@ -154,6 +154,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation(files(sherpaAar))
+    // The light offline speech model only comes as a .tar.bz2.
+    implementation("org.apache.commons:commons-compress:1.28.0")
 
     testImplementation("junit:junit:4.13.2")
 

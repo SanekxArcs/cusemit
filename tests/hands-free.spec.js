@@ -431,7 +431,7 @@ test('legacy credentials and models are removed while preserving preferences', a
     current: JSON.parse(localStorage.getItem('app.clock.handsfree.v2')),
   }));
   expect(saved.old).toBeNull();
-  expect(saved.current).toEqual({ phrase: 'Hey Clock', silenceMs: 2200 });
+  expect(saved.current).toEqual({ phrase: 'Hey Clock', silenceMs: 2200, idleMinutes: 15 });
   expect(await page.evaluate(() => window.hf.starts)).toBe(0);
 });
 
@@ -513,4 +513,38 @@ test('hands-free feedback respects reduced motion', async ({ page }) => {
   await expect(status).toHaveAttribute('data-reduced-motion', 'true');
   await expect(status.locator('.voice-capsule')).toHaveCSS('animation-name', 'none');
   await expect(status.locator('.voice-waves i').first()).toHaveCSS('animation-name', 'none');
+});
+
+test('listening turns itself off after the chosen quiet time, and speech restarts it', async ({
+  page,
+}) => {
+  await setup(page, { config: { idleMinutes: 1 } });
+  await enable(page);
+  // 512 samples at 16 kHz are 32 ms, so a minute is 1875 frames.
+  await feed(page, 1800, 10);
+  await feed(page, 10, 6000);
+  await feed(page, 1800, 10);
+  await expect(dock(page)).toHaveAttribute('data-phase', 'armed');
+  await feed(page, 100, 10);
+  await expect(notices(page)).toContainText('Microphone off after 1 quiet minute');
+  await expect(
+    page.getByRole('button', { name: 'Record command', exact: true })
+  ).toBeVisible();
+});
+
+test('the quiet limit can be off, is saved, and changes without stopping listening', async ({
+  page,
+}) => {
+  await setup(page, { config: { idleMinutes: 0 } });
+  await enable(page);
+  await feed(page, 32000, 10);
+  await expect(dock(page)).toHaveAttribute('data-phase', 'armed');
+  await settings(page);
+  await page.getByRole('radio', { name: '5 min', exact: true }).click();
+  await expect(
+    page.getByRole('switch', { name: 'Hands-free listening' })
+  ).toBeChecked();
+  expect(
+    await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), configKey)
+  ).toMatchObject({ phrase: 'Computer', idleMinutes: 5 });
 });

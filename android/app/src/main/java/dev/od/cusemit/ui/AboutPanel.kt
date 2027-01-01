@@ -118,7 +118,8 @@ fun AboutPanel() {
     Section("About") {
         Note("Cusemit is a fullscreen clock you shape to your space: type, color, background, brightness and timers, all saved on this device.")
         Note("The screen stays awake while the clock is open. For always-on use, AMOLED mode and Brightness keep the display gentle on the eyes and the panel.")
-        Note("Voice timers use your own Gemini API key. The wake phrase is detected on the device; nothing is recorded or sent until you start a command.")
+        Note("Voice timers work offline with a model you download, or online with your own Gemini API key. The wake phrase is always detected on the device; nothing is recorded until you start a command, and only Gemini sends it anywhere.")
+        Note("Offline speech: sherpa-onnx (Apache 2.0) with NVIDIA NeMo FastConformer and Parakeet TDT models.")
         T("Made by Sanekx · Android ${BuildConfig.VERSION_NAME}", size = 11.sp, color = C.MutedForeground)
         UiButton(
             { openUrl(context, "https://github.com/SanekxArcs/cusemit") }, kind = ButtonKind.Default,

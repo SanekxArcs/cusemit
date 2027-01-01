@@ -19,6 +19,7 @@ import {
   startAlarm,
 } from '@/lib/alarm';
 import { formatMs, type TimerControls } from '@/hooks/useTimerArray';
+import { TimerScreenSettings } from './TimerScreen';
 import { Button, Input, Panel, Section, Segments, Toggle } from './ui/controls';
 
 export function TimerSheet({
@@ -31,13 +32,14 @@ export function TimerSheet({
   timerControls: Record<string, TimerControls>;
 }) {
   const { settings, addTimer, removeTimer, updateTimer } = useSettingsStore();
+  const [tab, setTab] = React.useState<'timers' | 'screen'>('timers');
   return (
     <Panel
       open={isOpen}
       onClose={onClose}
       title="Timers"
       description="A little structure for the time ahead."
-      footer={
+      footer={tab === 'timers' &&
         <div className="voice-timer-actions">
           <Button variant="default" onClick={() => addTimer()}>
             <Plus size={16} /> Add timer
@@ -45,14 +47,24 @@ export function TimerSheet({
         </div>
       }
     >
-      {!settings.timers.length && (
+      <Segments
+        label="View"
+        value={tab}
+        options={[
+          { value: 'timers', label: 'My timers' },
+          { value: 'screen', label: 'Full screen' },
+        ]}
+        onChange={setTab}
+      />
+      {tab === 'screen' && <TimerScreenSettings />}
+      {tab === 'timers' && !settings.timers.length && (
         <div className="amoled-preview">
           <Timer size={30} />
           <span>Make time for one thing.</span>
           <small>Add a countdown or a target date.</small>
         </div>
       )}
-      {settings.timers.map((timer, index) => {
+      {tab === 'timers' && settings.timers.map((timer, index) => {
         const control = timerControls[timer.id];
         const expired = control?.isExpired ?? false;
         const running = control?.isRunning ?? false;

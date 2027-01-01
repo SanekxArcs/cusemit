@@ -1,7 +1,7 @@
 import { useVoiceStore } from '@/store/voice';
 import { HandsFreeSettings } from './HandsFreeSettings';
 import { VOICE_MODEL } from '@/lib/voiceTimer';
-import { Button, Input, Section, Toggle } from './ui/controls';
+import { Button, Input, Range, Section, Toggle } from './ui/controls';
 
 export function VoiceSettings() {
   const {
@@ -10,6 +10,10 @@ export function VoiceSettings() {
     setKey,
     holdToTalk,
     setHoldToTalk,
+    autoStop,
+    setAutoStop,
+    autoStopMs,
+    setAutoStopMs,
     checking,
     error,
     checkKey,
@@ -87,6 +91,25 @@ export function VoiceSettings() {
           checked={holdToTalk}
           onChange={setHoldToTalk}
         />
+        {!holdToTalk && (
+          <Toggle
+            label="Stop on silence"
+            description="Sends the command when you stop talking, and closes the microphone after 5 seconds if you say nothing."
+            checked={autoStop}
+            onChange={setAutoStop}
+          />
+        )}
+        {!holdToTalk && autoStop && (
+          <Range
+            label="Silence before stopping"
+            value={autoStopMs / 1000}
+            min={1}
+            max={5}
+            step={0.5}
+            unit="s"
+            onChange={(value) => setAutoStopMs(Math.round(value * 1000))}
+          />
+        )}
         <p className="voice-note">
           Say “5 minutes for tea” or “At 18:30” in English, Ukrainian or Polish.
           Your timer starts immediately; use Undo in the notification if needed.
