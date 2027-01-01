@@ -6,12 +6,24 @@
     <!-- Voice timers and the hands-free wake phrase. Asked for on first use. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Baby monitor: the camera on the baby's device, and both ends going on with the screen off. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Finding the baby's device on the home Wi-Fi. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Sunrise and sunset for the brightness curve; city-level is plenty. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- In-app updates from GitHub Releases: the user allows it once in system settings. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
 
     <application
@@ -33,6 +45,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Baby monitor: the device in the baby's room, and the parent's phone. -->
+        <service
+            android:name=".monitor.MonitorHostService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|camera" />
+        <service
+            android:name=".monitor.MonitorViewService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
 
         <!-- The installer's answer after an in-app update is handed to it. -->
         <receiver

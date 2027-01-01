@@ -30,6 +30,7 @@ private const val FRAME_SAMPLES = 1024
 class MicCapture(
     private val onFrame: (ShortArray) -> Unit,
     private val onError: () -> Unit,
+    private val source: Int = MediaRecorder.AudioSource.VOICE_RECOGNITION,
 ) {
     @Volatile
     private var running = true
@@ -40,7 +41,7 @@ class MicCapture(
         val minimum = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val record = try {
             AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE,
+                source, SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
                 max(minimum, FRAME_SAMPLES * 2 * 4),
             ).takeIf { it.state == AudioRecord.STATE_INITIALIZED }

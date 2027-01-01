@@ -114,3 +114,16 @@ cd android
 - Sync uses `VITE_CONVEX_URL` from `.env.local`, or `-PconvexUrl=...`. Without it the app builds with sync switched off.
 - `node android/scripts/generate.mjs` regenerates the icons and color palette from `lucide-react` and `tailwindcss`.
 - Installed builds update themselves from About → Updates. Releases come from `android-vX.Y.Z` tags, built and signed by `.github/workflows/android.yml`; the steps are in `android/AGENTS.md`.
+
+### Baby monitor
+
+Android only. One device stays in the baby's room and another listens to it over the same Wi-Fi: live sound, camera picture, and "Hold to talk" back.
+
+1. In the baby's room: **Baby → Use this device as the monitor**. It shows a code.
+2. On the parent's phone: **Baby → Pair with …**, enter the code once, then **Watch**.
+
+- Sound and picture go straight between the devices over TLS (port 8767), never through the internet. The code proves both ends to each other and pins the monitor's certificate; **New code** locks out every paired phone.
+- The microphone and camera run only while a phone is connected, and the clock shows who is. The camera runs only while the picture is on the parent's screen.
+- Both ends are foreground services and go on with the screen off. After the baby's device restarts, open Cusemit there once.
+- The parent's phone reconnects by itself and sounds an alarm after 15 seconds without sound. The camera has no night vision.
+- Settings and pairings are not synced or backed up. The code is in `android/app/src/main/java/dev/od/cusemit/monitor`; `MonitorTest` runs both ends on one device.

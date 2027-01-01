@@ -40,14 +40,14 @@ class SmokeTest {
             val width = device.displayWidth
             val height = device.displayHeight
             val density = instrumentation.targetContext.resources.displayMetrics.density
-            // The rail is centred on the right edge: nine buttons and a divider.
+            // The rail is centred on the right edge: ten buttons and a divider.
             val compact = width / density < 600
             val button = (if (compact) 46 else 50) * density
             val gap = 3 * density
             val divider = 9 * density
-            val total = 9 * button + 9 * gap + divider
+            val total = 10 * button + 10 * gap + divider
             val x = (width - (if (compact) 7 + 3 + 22 else 12 + 5 + 28) * density).toInt()
-            val names = listOf("voice", "amoled", "brightness", "background", "clock", "display", "position", "timers", "about")
+            val names = listOf("voice", "amoled", "brightness", "background", "clock", "display", "position", "timers", "monitor", "about")
             names.forEachIndexed { index, name ->
                 val offset = index * (button + gap) + (if (index >= 7) divider + gap else 0f) + button / 2
                 val y = ((height - total) / 2 + offset).toInt()

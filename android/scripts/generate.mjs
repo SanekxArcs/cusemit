@@ -20,7 +20,8 @@ const ICONS = [
   'plus', 'square', 'trash-2', 'locate-fixed', 'spline', 'sunrise', 'sunset',
   'chevron-left', 'chevron-right', 'chevron-down', 'download', 'check',
   'loader-circle', 'cloud', 'cloud-download', 'cloud-off', 'cloud-upload',
-  'copy', 'triangle-alert', 'unlink', 'x', 'external-link',
+  'copy', 'triangle-alert', 'unlink', 'x', 'external-link', 'baby',
+  'volume-2', 'volume-x', 'switch-camera', 'minimize-2',
 ];
 
 const n = (v) => Number(v ?? 0);

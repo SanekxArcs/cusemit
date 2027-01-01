@@ -18,6 +18,8 @@ import dev.od.cusemit.data.HandsFreeStore
 import dev.od.cusemit.data.SettingsStore
 import dev.od.cusemit.data.SyncStore
 import dev.od.cusemit.data.VoiceStore
+import dev.od.cusemit.monitor.MonitorHostService
+import dev.od.cusemit.monitor.MonitorStore
 import dev.od.cusemit.ui.MainScreen
 
 /** Process-wide UI facts the screens react to. */
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
         HandsFreeStore.init()
         SyncStore.init()
         Connectivity.init(applicationContext)
+        MonitorStore.init(applicationContext)
         // A saved key is checked again on launch, so the microphone is ready without a visit to settings.
         if (savedInstanceState == null && VoiceStore.apiKey.isNotEmpty() && !VoiceStore.verified) VoiceStore.checkKey()
 
@@ -78,6 +81,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         AppState.resumed = true
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // After a restart or an update the baby monitor comes back with the clock.
+        if (MonitorStore.hosting && MonitorHostService.canRun(this)) MonitorHostService.start(this)
     }
 
     override fun onStop() {

@@ -103,6 +103,7 @@ fun PanelContent(panel: String, short: Boolean, onClose: () -> Unit) {
         "clock" -> PanelShell("Clock", "Choose the typeface, weight and color of the time.", short, onClose) { ClockPanel(s) }
         "display" -> PanelShell("Display", "Decide what the clock shows and how it moves.", short, onClose) { DisplayPanel(s) }
         "position" -> PanelShell("Positioning", "Fit the clock to the screen or place it yourself.", short, onClose) { PositionPanel(s) }
+        "monitor" -> PanelShell("Baby monitor", "Hear and see another room over your home Wi-Fi.", short, onClose) { MonitorPanel() }
         "timers" -> TimerPanel(s, short, onClose)
         "about" -> PanelShell("Cusemit", "Your time. Your space. Your clock.", short, onClose) { AboutPanel() }
     }

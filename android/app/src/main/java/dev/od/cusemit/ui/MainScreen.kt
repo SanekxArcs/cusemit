@@ -94,6 +94,8 @@ import dev.od.cusemit.data.brightnessNow
 import dev.od.cusemit.data.formatMs
 import dev.od.cusemit.data.parseTargetMillis
 import dev.od.cusemit.data.voiceTimerConfig
+import dev.od.cusemit.monitor.MonitorHost
+import dev.od.cusemit.monitor.MonitorViewer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -209,7 +211,9 @@ fun MainScreen() {
     val voiceReady = VoiceStore.verified && VoiceStore.apiKey.isNotEmpty() && Connectivity.online
 
     val handsFreeAllowed = HandsFreeStore.enabled && panel == null && voiceReady &&
-        voice.phase == "idle" && AppState.resumed
+        voice.phase == "idle" && AppState.resumed &&
+        // The baby monitor needs the microphone, or would trigger the wake phrase.
+        MonitorHost.watchers.isEmpty() && MonitorViewer.device == null
     LaunchedEffect(handsFreeAllowed, VoiceStore.apiKey, HandsFreeStore.phrase, HandsFreeStore.silenceMs) {
         if (handsFreeAllowed) voice.runHandsFree(VoiceStore.apiKey, HandsFreeStore.phrase, HandsFreeStore.silenceMs)
     }
@@ -280,6 +284,9 @@ fun MainScreen() {
 
         if (s.enableAMOLEDSaver && s.amoledSaverMode == "mesh") Mesh(s.amoledMeshType, if (reducedMotion) Offset.Zero else drift * 2f)
 
+        // Under the dimming, so it never lights up a dark bedroom.
+        MonitorSign(controlsVisible)
+
         // Dims the picture but not the controls, as in the web app.
         if (dim > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = dim }.background(Color.Black))
 
@@ -307,7 +314,8 @@ fun MainScreen() {
                 }
 
                 if (railAlpha > 0.01f) Rail(
-                    active = panel, compact = compact, short = short,
+                    // Ten labelled buttons need more height than a panel does.
+                    active = panel, compact = compact, short = maxHeight < if (compact) 510.dp else 555.dp,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = if (compact) 7.dp else 12.dp)
@@ -315,10 +323,12 @@ fun MainScreen() {
                     onSelect = { panel = if (panel == it) null else it },
                 )
 
+                if (panel == null) MonitorPill(controlsVisible)
                 if (voiceReady && panel == null) VoiceDock(voice, visible = controlsVisible || voiceBusy, reducedMotion = reducedMotion)
             }
         }
 
+        if (MonitorViewer.device != null && MonitorViewer.expanded) MonitorScreen()
         TimerAlarm(alerts) { alerts.clear() }
         ToastHost()
     }
@@ -642,6 +652,7 @@ private val RAIL_ITEMS = listOf(
     Triple("position", "Position", Lucide.Scan),
     null,
     Triple("timers", "Timers", Lucide.Timer),
+    Triple("monitor", "Baby", Lucide.Baby),
     Triple("about", "About", Lucide.Info),
 )
 
