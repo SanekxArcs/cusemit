@@ -17,6 +17,9 @@ import dev.od.cusemit.data.Fonts
 import dev.od.cusemit.data.HandsFreeStore
 import dev.od.cusemit.data.SettingsStore
 import dev.od.cusemit.data.SyncStore
+import dev.od.cusemit.audio.LocalSpeech
+import dev.od.cusemit.data.SpeechModels
+import dev.od.cusemit.data.VoiceEngine
 import dev.od.cusemit.data.VoiceStore
 import dev.od.cusemit.monitor.MonitorHostService
 import dev.od.cusemit.monitor.MonitorStore
@@ -51,6 +54,8 @@ class MainActivity : ComponentActivity() {
         Fonts.init(applicationContext)
         AppState.init()
         VoiceStore.init()
+        SpeechModels.init(applicationContext)
+        VoiceEngine.init()
         HandsFreeStore.init()
         SyncStore.init()
         Connectivity.init(applicationContext)
@@ -87,6 +92,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // After a restart or an update the baby monitor comes back with the clock.
         if (MonitorStore.hosting && MonitorHostService.canRun(this)) MonitorHostService.start(this)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // A loaded speech model is by far the largest thing to give back.
+        if (level >= TRIM_MEMORY_BACKGROUND) LocalSpeech.release()
     }
 
     override fun onStop() {

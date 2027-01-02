@@ -44,10 +44,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.od.cusemit.Toasts
+import dev.od.cusemit.audio.LocalSpeech
 import dev.od.cusemit.audio.VoiceController
-import dev.od.cusemit.data.Connectivity
 import dev.od.cusemit.data.HandsFreeStore
+import dev.od.cusemit.data.IDLE_MINUTES
+import dev.od.cusemit.data.SpeechModel
+import dev.od.cusemit.data.SpeechModels
 import dev.od.cusemit.data.VOICE_MODEL
+import dev.od.cusemit.data.VoiceEngine
 import dev.od.cusemit.data.VoiceStore
 import dev.od.cusemit.data.WAKE_PHRASES
 import kotlin.math.roundToInt
@@ -65,6 +69,73 @@ fun openUrl(context: Context, url: String) {
 
 @Composable
 fun VoiceSettings() {
+    Section("Speech recognition", "What turns your words into a timer. The offline models understand English, Polish and Ukrainian commands and need no account.") {
+        Segments(
+            listOf("gemini" to "Gemini online") + SpeechModel.entries.map { it.id to it.label },
+            VoiceEngine.choice,
+            {
+                LocalSpeech.release()
+                VoiceEngine.choose(it)
+            },
+        )
+        VoiceEngine.model?.let { ModelSettings(it) }
+    }
+
+    if (VoiceEngine.model == null) GeminiSettings()
+
+    Section(
+        "Hands-free",
+        "Say a wake phrase, then your timer. The phrase is spotted on this device; only the command after it goes to speech recognition.",
+    ) {
+        val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) HandsFreeStore.enabled = true
+            else Toasts.error("Microphone permission is needed for hands-free listening.")
+        }
+        Segments(WAKE_PHRASES.map { it to it }, HandsFreeStore.phrase, { HandsFreeStore.update(newPhrase = it) }, "Wake phrase")
+        Range(
+            "Silence before sending", HandsFreeStore.silenceMs / 1000.0,
+            { HandsFreeStore.update(newSilenceMs = (it * 1000).roundToInt()) }, 1.0, 3.0, 0.1, suffix = " s",
+        )
+        Toggle(
+            "Hands-free listening", HandsFreeStore.enabled,
+            { on ->
+                if (!on) HandsFreeStore.enabled = false
+                else if (!VoiceEngine.ready) Toasts.error(
+                    if (VoiceEngine.model != null) "Download the offline model first." else "Verify your Gemini key while online first.",
+                )
+                else permission.launch(Manifest.permission.RECORD_AUDIO)
+            },
+            "Listens while the clock is on screen and this panel is closed. Turns off whenever the app restarts.",
+        )
+        Segments(
+            IDLE_MINUTES.map { it.toString() to if (it == 0) "Never" else if (it == 60) "1 hour" else "$it min" },
+            HandsFreeStore.idleMinutes.toString(), { HandsFreeStore.updateIdleMinutes(it.toInt()) },
+            "Turn off after silence", columns = 3,
+        )
+        Note("The microphone switches itself off once the room has been quiet this long. Steady noise like a fan counts as quiet.")
+    }
+
+    Section("Microphone button") {
+        Toggle(
+            "Hold to talk", VoiceStore.holdToTalk, { VoiceStore.updateHoldToTalk(it) },
+            "Record only while the button is held. When off, tap once to start and again to send.",
+        )
+        if (!VoiceStore.holdToTalk) {
+            Toggle(
+                "Stop on silence", VoiceStore.autoStop, { VoiceStore.updateAutoStop(on = it) },
+                "Sends the command when you stop talking, and closes the microphone after 5 seconds if you say nothing.",
+            )
+            if (VoiceStore.autoStop) Range(
+                "Silence before sending", VoiceStore.autoStopMs / 1000.0,
+                { VoiceStore.updateAutoStop(ms = (it * 1000).roundToInt()) }, 1.0, 5.0, 0.5, suffix = " s",
+            )
+        }
+        Note("Try “ten minute tea timer”, “timer for 7:30 tomorrow, no sound”, “cancel last timer” or “cancel all timers”.")
+    }
+}
+
+@Composable
+private fun GeminiSettings() {
     val context = LocalContext.current
     Section(
         "Gemini API key",
@@ -94,37 +165,43 @@ fun VoiceSettings() {
             icon = Lucide.ExternalLink, label = "Get a key in Google AI Studio",
         )
     }
+}
 
-    Section(
-        "Hands-free",
-        "Say a wake phrase, then your timer. The phrase is spotted on this device; only the command after it is sent to Gemini.",
-    ) {
-        val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) HandsFreeStore.enabled = true
-            else Toasts.error("Microphone permission is needed for hands-free listening.")
+/** One offline model: what it is, and downloading or removing it. */
+@Composable
+private fun ModelSettings(model: SpeechModel) {
+    val context = LocalContext.current
+    val megabytes = model.downloadSize / 1_000_000
+    Note(model.description)
+    val obstacle = SpeechModels.obstacle(model)
+    val progress = SpeechModels.progress[model]
+    when {
+        SpeechModels.isInstalled(model) -> {
+            Note("Ready. Commands are understood on this device and never leave it.", C.Primary)
+            UiButton(
+                {
+                    confirm(context, "Remove the ${model.label.lowercase()} model? Using it again means another $megabytes MB download.", "Remove") {
+                        LocalSpeech.release()
+                        SpeechModels.remove(model)
+                    }
+                },
+                kind = ButtonKind.Danger, icon = Lucide.Trash2, label = "Remove model",
+            )
         }
-        Segments(WAKE_PHRASES.map { it to it }, HandsFreeStore.phrase, { HandsFreeStore.update(newPhrase = it) }, "Wake phrase")
-        Range(
-            "Silence before sending", HandsFreeStore.silenceMs / 1000.0,
-            { HandsFreeStore.update(newSilenceMs = (it * 1000).roundToInt()) }, 1.0, 3.0, 0.1, suffix = " s",
-        )
-        Toggle(
-            "Hands-free listening", HandsFreeStore.enabled,
-            { on ->
-                if (!on) HandsFreeStore.enabled = false
-                else if (!VoiceStore.verified || !Connectivity.online) Toasts.error("Verify your Gemini key while online first.")
-                else permission.launch(Manifest.permission.RECORD_AUDIO)
-            },
-            "Listens while the clock is on screen and this panel is closed. Turns off whenever the app restarts.",
-        )
-    }
-
-    Section("Microphone button") {
-        Toggle(
-            "Hold to talk", VoiceStore.holdToTalk, { VoiceStore.updateHoldToTalk(it) },
-            "Record only while the button is held. When off, tap once to start and again to send.",
-        )
-        Note("Try “ten minute tea timer”, “timer for 7:30 tomorrow, no sound”, “cancel last timer” or “cancel all timers”.")
+        progress != null -> {
+            Note(
+                if (progress.unpacking) "Unpacking… ${(progress.fraction * 100).toInt()}%"
+                else "Downloading… ${progress.done / 1_000_000} of $megabytes MB",
+            )
+            ProgressBar(progress.fraction)
+            UiButton({ SpeechModels.cancel(model) }, icon = Lucide.X, label = "Cancel")
+        }
+        obstacle != null -> Note("$obstacle The light model works here.", C.Danger)
+        else -> {
+            SpeechModels.errors[model]?.let { Note(it, C.Danger) }
+            UiButton({ SpeechModels.download(model) }, kind = ButtonKind.Primary, icon = Lucide.Download, label = "Download · $megabytes MB")
+            Note("Downloaded once, best on Wi-Fi. Keep Cusemit open until it is done.")
+        }
     }
 }
 
@@ -161,7 +238,7 @@ fun BoxScope.VoiceDock(voice: VoiceController, visible: Boolean, reducedMotion: 
         voice.cancel()
         if (!granted) Toasts.error("Microphone permission was denied. Allow microphone access in Android settings and try again.")
         // In hold-to-talk the finger is long gone; the next press records.
-        else if (!VoiceStore.holdToTalk) voice.startRecording(VoiceStore.apiKey)
+        else if (!VoiceStore.holdToTalk) voice.startRecording()
     }
     val handsFree = voice.handsFreePhase
     val phase = voice.phase
@@ -172,7 +249,7 @@ fun BoxScope.VoiceDock(voice: VoiceController, visible: Boolean, reducedMotion: 
         if (!voice.hasMicPermission) {
             voice.awaitingPermission()
             startAfterPermission.launch(Manifest.permission.RECORD_AUDIO)
-        } else voice.startRecording(VoiceStore.apiKey)
+        } else voice.startRecording()
     }
     val start by rememberUpdatedState(::begin)
 
@@ -220,7 +297,7 @@ fun BoxScope.VoiceDock(voice: VoiceController, visible: Boolean, reducedMotion: 
 
         val message = when {
             phase == "permission" -> "Allow microphone…"
-            phase == "recording" -> "Listening…"
+            phase == "recording" -> if (VoiceStore.autoStop && !VoiceStore.holdToTalk) "Pause to send · Tap mic to finish" else "Listening…"
             phase == "processing" || handsFree == "processing" -> "Setting your timer…"
             handsFree == "loading" -> "Starting local listener…"
             handsFree == "recording" -> "Pause to send · Tap mic to finish"

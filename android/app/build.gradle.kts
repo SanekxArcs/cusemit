@@ -96,8 +96,8 @@ android {
         applicationId = "dev.od.cusemit"
         minSdk = 26
         targetSdk = 36
-        versionCode = tagVersion?.let { (major, minor, patch) -> major * 10000 + minor * 100 + patch } ?: 10301
-        versionName = tagVersion?.let { (major, minor, patch) -> "$major.$minor.$patch" } ?: "1.3.1"
+        versionCode = tagVersion?.let { (major, minor, patch) -> major * 10000 + minor * 100 + patch } ?: 10500
+        versionName = tagVersion?.let { (major, minor, patch) -> "$major.$minor.$patch" } ?: "1.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "CONVEX_URL", "\"${convexUrl()}\"")
         ndk {
@@ -157,6 +157,8 @@ dependencies {
     implementation("androidx.camera:camera-camera2:1.5.1")
     implementation("androidx.camera:camera-lifecycle:1.5.1")
     implementation(files(sherpaAar))
+    // The light offline speech model only comes as a .tar.bz2.
+    implementation("org.apache.commons:commons-compress:1.28.0")
 
     testImplementation("junit:junit:4.13.2")
 

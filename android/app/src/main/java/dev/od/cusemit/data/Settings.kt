@@ -130,6 +130,23 @@ data class ClockSettings(
     // Typography
     val tabularNums: Boolean = true,
     val tabularNumsFallback: Boolean = false,
+    // Full-screen timers (src/store/settings.ts): which device shows them how is its own business, so never synced.
+    val timerScreen: Boolean = true,
+    /** "all", or "next" for only the one that ends first. */
+    val timerScreenWhich: String = "all",
+    val timerScreenLabel: Boolean = true,
+    val timerScreenLabelPosition: String = "top",
+    val timerScreenLabelSize: Double = 26.0,
+    val timerScreenClock: Boolean = false,
+    val timerScreenProgress: Boolean = true,
+    val timerScreenTrimHours: Boolean = true,
+    val timerScreenHideOnClock: Boolean = false,
+    val timerScreenAutoOpen: Boolean = false,
+    /** "slide", "fade" or "none". */
+    val timerScreenTransition: String = "slide",
+    val timerCarousel: Boolean = false,
+    val timerCarouselClockSeconds: Double = 5.0,
+    val timerCarouselTimerSeconds: Double = 5.0,
     val timers: List<TimerConfig> = emptyList(),
 ) {
     val activeFont: String get() = customFontFamily.ifEmpty { fontFamily }
@@ -263,6 +280,20 @@ fun ClockSettings.putJson(o: JSONObject, key: String) {
         "showBottomText" -> o.put(key, showBottomText)
         "tabularNums" -> o.put(key, tabularNums)
         "tabularNumsFallback" -> o.put(key, tabularNumsFallback)
+        "timerScreen" -> o.put(key, timerScreen)
+        "timerScreenWhich" -> o.put(key, timerScreenWhich)
+        "timerScreenLabel" -> o.put(key, timerScreenLabel)
+        "timerScreenLabelPosition" -> o.put(key, timerScreenLabelPosition)
+        "timerScreenLabelSize" -> o.put(key, timerScreenLabelSize)
+        "timerScreenClock" -> o.put(key, timerScreenClock)
+        "timerScreenProgress" -> o.put(key, timerScreenProgress)
+        "timerScreenTrimHours" -> o.put(key, timerScreenTrimHours)
+        "timerScreenHideOnClock" -> o.put(key, timerScreenHideOnClock)
+        "timerScreenAutoOpen" -> o.put(key, timerScreenAutoOpen)
+        "timerScreenTransition" -> o.put(key, timerScreenTransition)
+        "timerCarousel" -> o.put(key, timerCarousel)
+        "timerCarouselClockSeconds" -> o.put(key, timerCarouselClockSeconds)
+        "timerCarouselTimerSeconds" -> o.put(key, timerCarouselTimerSeconds)
         "timers" -> o.put(key, JSONArray().apply { timers.forEach { put(it.toJson()) } })
         else -> error("Unknown settings key $key")
     }
@@ -284,7 +315,13 @@ val ALL_SETTINGS_KEYS = listOf(
     "lightPoints", "lightScreenControl", "lightReaction", "savedFonts",
     "hiddenCuratedFonts", "topText", "bottomText", "topTextSize", "bottomTextSize",
     "topTextColor", "bottomTextColor", "showTopText", "showBottomText", "tabularNums",
-    "tabularNumsFallback", "timers",
+    "tabularNumsFallback",
+    "timerScreen", "timerScreenWhich", "timerScreenLabel",
+    "timerScreenLabelPosition", "timerScreenLabelSize", "timerScreenClock",
+    "timerScreenProgress", "timerScreenTrimHours", "timerScreenHideOnClock",
+    "timerScreenAutoOpen", "timerScreenTransition", "timerCarousel",
+    "timerCarouselClockSeconds", "timerCarouselTimerSeconds",
+    "timers",
 )
 
 fun ClockSettings.toJson(): JSONObject =
@@ -387,6 +424,20 @@ fun settingsFromJson(o: JSONObject, base: ClockSettings = ClockSettings()): Cloc
         showBottomText = o.bool("showBottomText", base.showBottomText),
         tabularNums = o.bool("tabularNums", base.tabularNums),
         tabularNumsFallback = o.bool("tabularNumsFallback", base.tabularNumsFallback),
+        timerScreen = o.bool("timerScreen", base.timerScreen),
+        timerScreenWhich = o.str("timerScreenWhich", base.timerScreenWhich),
+        timerScreenLabel = o.bool("timerScreenLabel", base.timerScreenLabel),
+        timerScreenLabelPosition = o.str("timerScreenLabelPosition", base.timerScreenLabelPosition),
+        timerScreenLabelSize = o.num("timerScreenLabelSize", base.timerScreenLabelSize),
+        timerScreenClock = o.bool("timerScreenClock", base.timerScreenClock),
+        timerScreenProgress = o.bool("timerScreenProgress", base.timerScreenProgress),
+        timerScreenTrimHours = o.bool("timerScreenTrimHours", base.timerScreenTrimHours),
+        timerScreenHideOnClock = o.bool("timerScreenHideOnClock", base.timerScreenHideOnClock),
+        timerScreenAutoOpen = o.bool("timerScreenAutoOpen", base.timerScreenAutoOpen),
+        timerScreenTransition = o.str("timerScreenTransition", base.timerScreenTransition),
+        timerCarousel = o.bool("timerCarousel", base.timerCarousel),
+        timerCarouselClockSeconds = o.num("timerCarouselClockSeconds", base.timerCarouselClockSeconds),
+        timerCarouselTimerSeconds = o.num("timerCarouselTimerSeconds", base.timerCarouselTimerSeconds),
         timers = timers,
     )
 }

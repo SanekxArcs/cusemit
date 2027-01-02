@@ -81,13 +81,13 @@ import dev.od.cusemit.audio.VoiceController
 import dev.od.cusemit.audio.startAlarm
 import dev.od.cusemit.audio.startVibration
 import dev.od.cusemit.data.ClockSettings
-import dev.od.cusemit.data.Connectivity
 import dev.od.cusemit.data.Fonts
 import dev.od.cusemit.data.HandsFreeStore
 import dev.od.cusemit.data.SettingsStore
 import dev.od.cusemit.data.TimerConfig
 import dev.od.cusemit.data.TimerEngine
 import dev.od.cusemit.data.TimerState
+import dev.od.cusemit.data.VoiceEngine
 import dev.od.cusemit.data.VoiceStore
 import dev.od.cusemit.data.VoiceTimerCommand
 import dev.od.cusemit.data.brightnessNow
@@ -208,14 +208,14 @@ fun MainScreen() {
     val onCommand by rememberUpdatedState(::onVoiceCommand)
     val voice = remember { VoiceController(context.applicationContext, scope) { onCommand(it) } }
     val voiceBusy = voice.phase != "idle" || voice.handsFreePhase == "recording" || voice.handsFreePhase == "processing"
-    val voiceReady = VoiceStore.verified && VoiceStore.apiKey.isNotEmpty() && Connectivity.online
+    val voiceReady = VoiceEngine.ready
 
     val handsFreeAllowed = HandsFreeStore.enabled && panel == null && voiceReady &&
         voice.phase == "idle" && AppState.resumed &&
         // The baby monitor needs the microphone, or would trigger the wake phrase.
         MonitorHost.watchers.isEmpty() && MonitorViewer.device == null
-    LaunchedEffect(handsFreeAllowed, VoiceStore.apiKey, HandsFreeStore.phrase, HandsFreeStore.silenceMs) {
-        if (handsFreeAllowed) voice.runHandsFree(VoiceStore.apiKey, HandsFreeStore.phrase, HandsFreeStore.silenceMs)
+    LaunchedEffect(handsFreeAllowed, VoiceEngine.choice, VoiceStore.apiKey, HandsFreeStore.phrase, HandsFreeStore.silenceMs) {
+        if (handsFreeAllowed) voice.runHandsFree(HandsFreeStore.phrase, HandsFreeStore.silenceMs)
     }
     LaunchedEffect(AppState.resumed) { if (!AppState.resumed) voice.cancel() }
 
@@ -279,7 +279,13 @@ fun MainScreen() {
         Backdrop(s, reducedMotion)
 
         RotatedStage(s.orientation, Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            ClockStage(s, if (driftShift) drift else Offset.Zero, if (driftShift) 3f else 0f, reducedMotion, controlsVisible)
+            TimerPager(
+                s, ringing = alerts.map { it.id }.toSet(), paused = panel != null || voiceBusy, lastTouch = lastTouch,
+                controlsVisible = controlsVisible && panel == null, drift = if (driftShift) drift else Offset.Zero,
+                driftMargin = if (driftShift) 3f else 0f, reducedMotion = reducedMotion,
+            ) { onPages ->
+                ClockStage(s, onPages, if (driftShift) drift else Offset.Zero, if (driftShift) 3f else 0f, reducedMotion, controlsVisible)
+            }
         }
 
         if (s.enableAMOLEDSaver && s.amoledSaverMode == "mesh") Mesh(s.amoledMeshType, if (reducedMotion) Offset.Zero else drift * 2f)
@@ -509,11 +515,12 @@ private fun snapRotation(degrees: Float): Float {
 }
 
 @Composable
-private fun ClockStage(s: ClockSettings, drift: Offset, driftMargin: Float, reducedMotion: Boolean, controlsVisible: Boolean) {
+private fun ClockStage(s: ClockSettings, onPages: Set<String>, drift: Offset, driftMargin: Float, reducedMotion: Boolean, controlsVisible: Boolean) {
     val (time, ampm) = rememberClockTime(s.clockFormat == "12h", s.showSeconds)
+    val shownTimers = if (s.timerScreenHideOnClock) s.timers.filter { it.id !in onPages } else s.timers
     fun label(position: String, show: Boolean, text: String): String? {
         // Timers shown above or below the clock take the label's place.
-        val timers = s.timers.filter { it.displayPosition == position }
+        val timers = shownTimers.filter { it.displayPosition == position }
         return if (timers.isNotEmpty())
             timers.joinToString(TIMER_LABEL_SEPARATOR) { formatMs(TimerEngine.state(it.id).remainingMs, it.showSeconds) }
         else text.takeIf { show && it.isNotEmpty() }
@@ -564,7 +571,7 @@ private fun ClockStage(s: ClockSettings, drift: Offset, driftMargin: Float, redu
                 ClockView(s, time, ampm, top, bottom, Modifier.fillMaxSize(), fitted = true, edgePaddingDp = 8f, reducedMotion = reducedMotion)
             }
         }
-        for (timer in s.timers) if (timer.displayPosition == "floating")
+        for (timer in shownTimers) if (timer.displayPosition == "floating")
             androidx.compose.runtime.key(timer.id) { TimerWidget(s, timer, stageWidth, stageHeight, controlsVisible) }
     }
 }

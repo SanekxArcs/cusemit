@@ -6,8 +6,8 @@ import { sanitizeBrightnessPoints } from '@/lib/brightness';
  *
  * Deliberately excluded, because they describe *this* screen rather than your
  * taste: everything in Positioning (fit mode, scale, offsets, floating
- * placement), the uploaded background image and its framing, timers, and
- * the location used for sunrise and sunset.
+ * placement), the uploaded background image and its framing, timers and
+ * their full-screen view, and the location used for sunrise and sunset.
  * A wall tablet and a phone share a look, not a layout.
  */
 export const SYNCABLE_KEYS = [

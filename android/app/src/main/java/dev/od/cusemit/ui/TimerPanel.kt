@@ -134,10 +134,12 @@ fun TimerPanel(s: ClockSettings, short: Boolean, onClose: () -> Unit) {
         }
     }
 
+    var tab by remember { mutableStateOf("timers") }
+
     PanelShell(
         "Timers", "Count down to what comes next.", short, onClose,
         footer = {
-            UiButton(
+            if (tab == "timers") UiButton(
                 {
                     SettingsStore.addTimer()
                     TimerEngine.sync(SettingsStore.settings.timers)
@@ -146,6 +148,11 @@ fun TimerPanel(s: ClockSettings, short: Boolean, onClose: () -> Unit) {
             )
         },
     ) {
+        Segments(listOf("timers" to "My timers", "screen" to "Full screen"), tab, { tab = it })
+        if (tab == "screen") {
+            TimerScreenSettings(s)
+            return@PanelShell
+        }
         if (s.timers.isEmpty()) Column(
             Modifier.fillMaxWidth().padding(vertical = 36.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -165,6 +172,51 @@ fun TimerPanel(s: ClockSettings, short: Boolean, onClose: () -> Unit) {
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun TimerScreenSettings(s: ClockSettings) {
+    fun edit(change: ClockSettings.() -> ClockSettings) = SettingsStore.update(change)
+    Section("Full-screen timer", "Swipe left on the clock to see a running timer across the whole screen, and right to go back.") {
+        Toggle("Full-screen timers", s.timerScreen, { edit { copy(timerScreen = it) } })
+        if (!s.timerScreen) return@Section
+        Segments(
+            listOf("all" to "All active", "next" to "Ends first"), s.timerScreenWhich,
+            { edit { copy(timerScreenWhich = it) } }, "Timers to show",
+        )
+        Toggle(
+            "Open when a timer starts", s.timerScreenAutoOpen, { edit { copy(timerScreenAutoOpen = it) } },
+            "Jumps to the new timer, also after a voice command.",
+        )
+        Toggle(
+            "Hide these timers on the clock", s.timerScreenHideOnClock, { edit { copy(timerScreenHideOnClock = it) } },
+            "Keeps the clock clean while a timer has a screen of its own.",
+        )
+    }
+    if (!s.timerScreen) return
+    Section("Auto-scroll", "Shows the clock and the timers in turn. It waits while a panel is open, an alarm rings or you are speaking.") {
+        Toggle("Auto-scroll", s.timerCarousel, { edit { copy(timerCarousel = it) } })
+        if (s.timerCarousel) {
+            Range("Clock", s.timerCarouselClockSeconds, { edit { copy(timerCarouselClockSeconds = it) } }, 2.0, 60.0, 1.0, suffix = " s")
+            Range("Each timer", s.timerCarouselTimerSeconds, { edit { copy(timerCarouselTimerSeconds = it) } }, 2.0, 60.0, 1.0, suffix = " s")
+        }
+        Segments(
+            listOf("slide" to "Slide", "fade" to "Fade", "none" to "None"), s.timerScreenTransition,
+            { edit { copy(timerScreenTransition = it) } }, "Transition",
+        )
+    }
+    Section("Look", "Font, color and digit animation come from the clock.") {
+        Toggle("Show the name", s.timerScreenLabel, { edit { copy(timerScreenLabel = it) } })
+        if (s.timerScreenLabel) Segments(
+            listOf("top" to "Above", "bottom" to "Below"), s.timerScreenLabelPosition,
+            { edit { copy(timerScreenLabelPosition = it) } }, "Name position",
+        )
+        Toggle("Show the time of day", s.timerScreenClock, { edit { copy(timerScreenClock = it) } }, "A small clock on the other side of the timer.")
+        if (s.timerScreenLabel || s.timerScreenClock)
+            Range("Text size", s.timerScreenLabelSize, { edit { copy(timerScreenLabelSize = it) } }, 10.0, 60.0)
+        Toggle("Progress bar", s.timerScreenProgress, { edit { copy(timerScreenProgress = it) } }, "For timers with a duration.")
+        Toggle("Hide empty hours", s.timerScreenTrimHours, { edit { copy(timerScreenTrimHours = it) } }, "04:59 instead of 00:04:59, so the digits are larger.")
     }
 }
 

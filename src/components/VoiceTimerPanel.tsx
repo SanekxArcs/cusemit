@@ -3,6 +3,7 @@ import { LoaderCircle, Mic, Square, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useVoiceStore } from '@/store/voice';
 import { primeAlarmAudio } from '@/lib/alarm';
+import { watchForPause } from '@/lib/silenceWatch';
 import { useHandsFree } from '@/hooks/useHandsFree';
 import {
   interpretVoiceTimer,
@@ -28,6 +29,7 @@ export function VoiceTimerButton({
   const [online, setOnline] = React.useState(navigator.onLine);
   const bars = React.useRef<HTMLDivElement | null>(null);
   const stopWaves = React.useRef<(() => void) | null>(null);
+  const stopWatch = React.useRef<(() => void) | null>(null);
   const commandRef = React.useRef(onCommand);
   commandRef.current = onCommand;
   const [phase, setPhase] = React.useState<
@@ -61,6 +63,8 @@ export function VoiceTimerButton({
     limit.current = null;
     stopWaves.current?.();
     stopWaves.current = null;
+    stopWatch.current?.();
+    stopWatch.current = null;
     stream.current?.getTracks().forEach((track) => track.stop());
     stream.current = null;
   }, []);
@@ -256,6 +260,17 @@ export function VoiceTimerButton({
       recording.start(1000);
       animateWaves(input);
       setPhase('recording');
+      // Holding the button says when to stop; after a tap, silence does.
+      const voice = useVoiceStore.getState();
+      if (voice.autoStop && !voice.holdToTalk)
+        stopWatch.current = watchForPause(input, voice.autoStopMs, (heard) => {
+          if (recording.state === 'inactive') return;
+          if (heard) recording.stop();
+          else {
+            cancel();
+            toast.info('No command heard, so the microphone is off.');
+          }
+        });
       limit.current = setTimeout(() => {
         if (recording.state !== 'inactive') recording.stop();
       }, 15000);

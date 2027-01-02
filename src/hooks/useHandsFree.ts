@@ -2,6 +2,7 @@ import React from 'react';
 import { toast } from 'sonner';
 import { useHandsFreeStore } from '@/store/handsFree';
 import { SilenceRecorder, frameLevel } from '@/lib/handsFreeAudio';
+import { QuietMeter } from '@/lib/silenceWatch';
 import {
   interpretVoiceTimer,
   type VoiceTimerCommand,
@@ -63,6 +64,7 @@ export function useHandsFree({
     let livePhase: HandsFreePhase = 'loading';
     let recording: SilenceRecorder | null = null;
     let noise = 0.002;
+    let room = new QuietMeter();
     let lastFrame = performance.now();
     let lastPaint = 0;
     let request: AbortController | null = null;
@@ -127,6 +129,7 @@ export function useHandsFree({
       } finally {
         clearTimeout(timeout);
         request = null;
+        room = new QuietMeter();
         if (!session.signal.aborted) transition('armed');
       }
     };
@@ -157,8 +160,19 @@ export function useHandsFree({
               if (session.signal.aborted) return;
               lastFrame = performance.now();
               const level = frameLevel(frame);
-              if (livePhase === 'armed')
+              if (livePhase === 'armed') {
                 noise = noise * 0.98 + Math.min(0.006, level) * 0.02;
+                const quietMs = room.push(level, frame.length / 16);
+                const limit = useHandsFreeStore.getState().idleMinutes;
+                if (limit > 0 && quietMs >= limit * 60_000) {
+                  session.abort();
+                  setEnabled(false);
+                  toast.info(
+                    `Microphone off after ${limit} quiet ${limit === 1 ? 'minute' : 'minutes'}.`
+                  );
+                  return;
+                }
+              }
               if (livePhase !== 'recording' || !recording) return;
               if (lastFrame - lastPaint > 65) {
                 callbacks.current.onLevel(Math.min(1, level * 12));

@@ -27,6 +27,9 @@ import { useBrightness } from '@/hooks/useBrightness';
 
 import { InfoDialog } from '@/components/InfoDialog';
 import { useTimerArray, formatMs, type TimerState } from '@/hooks/useTimerArray';
+import { useTimerPager } from '@/hooks/useTimerPager';
+import { TimerPage, TimerPageNav } from '@/components/TimerScreen';
+import { CLOCK_PAGE } from '@/lib/timerScreen';
 import { voiceTimerConfig } from '@/lib/voiceTimer';
 import { FloatingTimerWidget } from '@/components/TimerWidget';
 import { FloatingClock } from '@/components/FloatingClock';
@@ -331,10 +334,25 @@ export function App() {
   // Timer labels take priority over custom text; multiple timers at the same position are joined
   const TIMER_LABEL_SEPARATOR = '  ';
 
-  const topLabelTimers = settings.timers.filter(
+  const ringing = React.useMemo(
+    () => new Set(alerts.map((alert) => alert.id)),
+    [alerts]
+  );
+  const pager = useTimerPager({
+    settings,
+    controls: timerControls,
+    ringing,
+    paused: isSettingsOpen || isTimerOpen || isInfoOpen || voiceBusy,
+    reducedMotion,
+  });
+  const clockTimers = settings.timerScreenHideOnClock
+    ? settings.timers.filter((t) => !pager.pages.includes(t.id))
+    : settings.timers;
+
+  const topLabelTimers = clockTimers.filter(
     (t) => t.displayPosition === 'top'
   );
-  const bottomLabelTimers = settings.timers.filter(
+  const bottomLabelTimers = clockTimers.filter(
     (t) => t.displayPosition === 'bottom'
   );
 
@@ -367,7 +385,17 @@ export function App() {
   return (
     <div className="app-viewport" style={bgStyle}>
       <div className="background-texture" style={textureStyle} />
-      <div className="clock-stage" ref={stageRef}>
+      <div
+        className="clock-stage"
+        ref={stageRef}
+        {...pager.swipe}
+        style={pager.pages.length > 1 ? { touchAction: 'pinch-zoom' } : undefined}
+      >
+        <div
+          className="stage-page"
+          style={pager.pages.length > 1 ? pager.pageStyle(CLOCK_PAGE) : undefined}
+          aria-hidden={pager.shown !== CLOCK_PAGE || undefined}
+        >
         {/* Main (non-floating) clock */}
         {!settings.clockFloating && (
           <div
@@ -450,7 +478,7 @@ export function App() {
         )}
 
         {/* Floating timer widgets */}
-        {settings.timers
+        {clockTimers
           .filter((t) => t.displayPosition === 'floating')
           .map((t) => {
             const ctrl = timerControls[t.id];
@@ -484,6 +512,30 @@ export function App() {
               />
             );
           })}
+        </div>
+        {settings.timers.map((t) =>
+          pager.pages.includes(t.id) && timerControls[t.id] ? (
+            <div
+              key={t.id}
+              className="stage-page"
+              data-timer-page={t.id}
+              style={pager.pageStyle(t.id)}
+              aria-hidden={pager.shown !== t.id || undefined}
+            >
+              {pager.isDrawn(t.id) && (
+                <TimerPage
+                  settings={settings}
+                  timer={t}
+                  control={timerControls[t.id]}
+                  controlsVisible={showControls}
+                  driftOffset={driftApplied}
+                  reducedMotion={reducedMotion}
+                  rotation={getRotationStyle()}
+                />
+              )}
+            </div>
+          ) : null
+        )}
       </div>
       <SettingsRail
         section={settingsSection}
@@ -518,6 +570,17 @@ export function App() {
         className="brightness-dimmer"
         aria-hidden="true"
         style={{ opacity: 1 - brightness / 100 }}
+      />
+
+      <TimerPageNav
+        pages={pager.pages}
+        shown={pager.shown}
+        timers={settings.timers}
+        controls={timerControls}
+        visible={
+          showControls && !isSettingsOpen && !isTimerOpen && !isInfoOpen && !voiceBusy
+        }
+        onGo={pager.go}
       />
 
       <SettingsSheet

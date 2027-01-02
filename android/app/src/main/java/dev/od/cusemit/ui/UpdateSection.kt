@@ -115,7 +115,7 @@ fun UpdateSection() {
 }
 
 @Composable
-private fun ProgressBar(progress: Float) {
+internal fun ProgressBar(progress: Float) {
     Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(C.SliderTrack)) {
         Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).fillMaxHeight().background(C.Primary))
     }

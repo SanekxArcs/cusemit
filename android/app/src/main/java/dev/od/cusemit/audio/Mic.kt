@@ -110,7 +110,7 @@ fun wavBytes(frames: List<ShortArray>): ByteArray {
  * very short and digitally silent recordings get a local error instead.
  * Quiet audio is not treated as silence.
  */
-fun prepareVoiceAudio(frames: List<ShortArray>): ByteArray {
+fun checkVoiceAudio(frames: List<ShortArray>) {
     val samples = frames.sumOf { it.size }
     if (samples == 0)
         throw Exception("The recording is empty or too large. Please record a short command.")
@@ -122,25 +122,32 @@ fun prepareVoiceAudio(frames: List<ShortArray>): ByteArray {
     for (frame in frames) for (sample in frame) peak = max(peak, abs(sample.toInt()))
     if (peak < 1)
         throw Exception("The microphone recorded silence. Check that it is not muted and that no other app is using it.")
-    return wavBytes(frames)
 }
 
 /**
  * Collects a hands-free command and decides when it is over. An energy and
  * noise-floor detector, not speaker identification or a neural VAD.
  */
-class SilenceRecorder(private val silenceMs: Int, private val threshold: Double) {
+class SilenceRecorder(
+    private val silenceMs: Int,
+    private val threshold: Double,
+    /** Sound below this share of the loudest moment counts as a pause too, for noisy rooms. */
+    private val peakShare: Double = 0.0,
+) {
     enum class State { Recording, Ready, Empty }
 
     private val frames = ArrayList<ShortArray>()
     private var samples = 0
     private var voicedSamples = 0
     private var quietSamples = 0
+    private var peak = 0.0
 
     fun push(frame: ShortArray): State {
         frames += frame
         samples += frame.size
-        if (frameLevel(frame) >= threshold) {
+        val level = frameLevel(frame)
+        peak = max(peak, level)
+        if (level >= max(threshold, peak * peakShare)) {
             voicedSamples += frame.size
             quietSamples = 0
         } else quietSamples += frame.size
@@ -151,7 +158,31 @@ class SilenceRecorder(private val silenceMs: Int, private val threshold: Double)
         return State.Recording
     }
 
-    fun finish(): ByteArray? = if (voicedSamples < SAMPLE_RATE * 0.2) null else wavBytes(frames)
+    fun finish(): List<ShortArray>? = if (voicedSamples < SAMPLE_RATE * 0.2) null else frames
+}
+
+/**
+ * Measures how long a room has been quiet. Follows the background level, so a
+ * fan or a fridge counts as silence and a voice over it does not. A single
+ * click or knock is not enough to count as sound.
+ */
+class QuietMeter {
+    private var floor = 0.002
+    private var loud = 0
+    private var quiet = 0L
+
+    /** Milliseconds since the last sustained sound, up to and including this frame. */
+    fun push(frame: ShortArray): Long {
+        val level = frameLevel(frame)
+        quiet += frame.size
+        if (level >= max(0.006, floor * 2.2)) {
+            loud += frame.size
+            if (loud >= SAMPLE_RATE * 0.2) quiet = 0
+        } else loud = 0
+        // Falls at once, rises over about a minute.
+        floor = if (level < floor) floor * 0.8 + level * 0.2 else floor + (level - floor) * 0.002
+        return quiet * 1000 / SAMPLE_RATE
+    }
 }
 
 /**

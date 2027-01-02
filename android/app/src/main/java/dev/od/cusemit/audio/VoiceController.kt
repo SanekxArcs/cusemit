@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.od.cusemit.Toasts
 import dev.od.cusemit.data.HandsFreeStore
+import dev.od.cusemit.data.VoiceEngine
 import dev.od.cusemit.data.VoiceKeyError
 import dev.od.cusemit.data.VoiceStore
 import dev.od.cusemit.data.VoiceTimerCommand
@@ -32,6 +33,16 @@ import kotlin.math.min
 
 private const val MAX_RECORDING_MS = 15_000L
 private const val GEMINI_TIMEOUT_MS = 30_000L
+
+/** The first command also waits for the model to load, slowly on an old tablet. */
+private const val LOCAL_TIMEOUT_MS = 90_000L
+
+/** Hears the command out with the engine chosen in Voice settings. */
+private suspend fun interpret(frames: List<ShortArray>): VoiceTimerCommand {
+    val model = VoiceEngine.model
+    return if (model != null) withTimeout(LOCAL_TIMEOUT_MS) { LocalSpeech.understand(frames, model) }
+    else withTimeout(GEMINI_TIMEOUT_MS) { interpretVoiceTimer(wavBytes(frames), VoiceStore.apiKey) }
+}
 
 /**
  * Owns the microphone for both ways of speaking a timer: the push-to-talk
@@ -66,18 +77,19 @@ class VoiceController(
         if (phase == "idle") phase = "permission"
     }
 
-    private fun report(failure: Throwable, timedOut: Boolean, apiKey: String) {
+    private fun report(failure: Throwable, timedOut: Boolean) {
         // A rejected key has to be checked again before the microphone returns.
-        if (failure is VoiceKeyError) VoiceStore.setKey(apiKey)
+        if (failure is VoiceKeyError) VoiceStore.setKey(VoiceStore.apiKey)
         Toasts.error(
-            if (timedOut) "Gemini took too long. Please try again."
+            if (timedOut && VoiceEngine.model != null) "The offline model took too long. The light model is faster."
+            else if (timedOut) "Gemini took too long. Please try again."
             else failure.message ?: "Could not interpret the recording."
         )
     }
 
     // ── Push-to-talk ─────────────────────────────────────────────────────────
 
-    fun startRecording(apiKey: String) {
+    fun startRecording() {
         if (recording != null) return
         if (!hasMicPermission) {
             phase = "idle"
@@ -88,14 +100,26 @@ class VoiceController(
         stopSignal = stop
         phase = "recording"
         level = 0f
+        VoiceEngine.model?.let(LocalSpeech::warmUp)
         lateinit var job: Job
         job = scope.launch(start = CoroutineStart.LAZY) {
             val frames = ArrayList<ShortArray>()
             val failed = CompletableDeferred<Unit>()
             var lastPaint = 0L
+            // Holding the button says when to stop; after a tap, silence does.
+            val silence = if (VoiceStore.autoStop && !VoiceStore.holdToTalk) SilenceRecorder(VoiceStore.autoStopMs, 0.008, peakShare = 0.15) else null
+            var unheard = false
             val mic = MicCapture(
                 onFrame = { frame ->
                     synchronized(frames) { frames += frame }
+                    if (silence != null && !stop.isCompleted) when (silence.push(frame)) {
+                        SilenceRecorder.State.Recording -> Unit
+                        SilenceRecorder.State.Ready -> stop.complete(Unit)
+                        SilenceRecorder.State.Empty -> {
+                            unheard = true
+                            stop.complete(Unit)
+                        }
+                    }
                     val now = SystemClock.elapsedRealtime()
                     if (now - lastPaint > 65) {
                         lastPaint = now
@@ -117,10 +141,15 @@ class VoiceController(
                 mic.stop()
                 if (failed.isCompleted)
                     throw Exception("Recording failed. Please check your microphone and try again.")
+                if (unheard) {
+                    Toasts.info("No command heard, so the microphone is off.")
+                    return@launch
+                }
                 phase = "processing"
-                val wav = prepareVoiceAudio(synchronized(frames) { frames.toList() })
+                val audio = synchronized(frames) { frames.toList() }
+                checkVoiceAudio(audio)
                 val command = try {
-                    withTimeout(GEMINI_TIMEOUT_MS) { interpretVoiceTimer(wav, apiKey) }
+                    interpret(audio)
                 } catch (timeout: TimeoutCancellationException) {
                     timedOut = true
                     throw timeout
@@ -128,7 +157,7 @@ class VoiceController(
                 onCommand(command)
             } catch (failure: Exception) {
                 if (failure is CancellationException && !timedOut) throw failure
-                report(failure, timedOut, apiKey)
+                report(failure, timedOut)
             } finally {
                 mic.stop()
                 // A cancelled recording must not reset one that started after it.
@@ -181,9 +210,9 @@ class VoiceController(
     /**
      * Listens until cancelled. Waiting audio only ever reaches the local
      * keyword spotter; just the command spoken after the wake phrase is kept,
-     * and it goes to Gemini once the speaker pauses.
+     * and it goes to the chosen engine once the speaker pauses.
      */
-    suspend fun runHandsFree(apiKey: String, phrase: String, silenceMs: Int) = coroutineScope {
+    suspend fun runHandsFree(phrase: String, silenceMs: Int) = coroutineScope {
         if (!hasMicPermission) {
             fail("Microphone permission is needed for hands-free listening.")
             return@coroutineScope
@@ -222,9 +251,11 @@ class VoiceController(
             var noise = 0.002
             var lastPaint = 0L
             var request: Job? = null
+            var room = QuietMeter()
 
             fun begin() {
                 if (handsFreePhase != "armed") return
+                VoiceEngine.model?.let(LocalSpeech::warmUp)
                 recorder = SilenceRecorder(silenceMs, max(0.006, noise * 2.2))
                 level = 0f
                 handsFreePhase = "recording"
@@ -244,7 +275,7 @@ class VoiceController(
                 request = launch {
                     var timedOut = false
                     val outcome = try {
-                        HandsFreeEvent.Done(withTimeout(GEMINI_TIMEOUT_MS) { interpretVoiceTimer(audio, apiKey) }, null, false)
+                        HandsFreeEvent.Done(interpret(audio), null, false)
                     } catch (timeout: TimeoutCancellationException) {
                         timedOut = true
                         HandsFreeEvent.Done(null, timeout, true)
@@ -277,15 +308,23 @@ class VoiceController(
                         if (event.heard != null) onCommand(event.heard)
                         else if (event.failure != null) {
                             if (event.failure is VoiceKeyError) HandsFreeStore.enabled = false
-                            report(event.failure, event.timedOut, apiKey)
+                            report(event.failure, event.timedOut)
                         }
                         if (handsFreePhase == "processing") handsFreePhase = "armed"
+                        room = QuietMeter()
                     }
                     is HandsFreeEvent.Frame -> {
                         val frameLevel = frameLevel(event.samples)
                         if (handsFreePhase == "armed") {
                             noise = noise * 0.98 + min(0.006, frameLevel) * 0.02
+                            val quietMs = room.push(event.samples)
+                            val limit = HandsFreeStore.idleMinutes
                             if (event.wake) begin()
+                            else if (limit > 0 && quietMs >= limit * 60_000L) {
+                                HandsFreeStore.enabled = false
+                                Toasts.info("Microphone off after $limit quiet ${if (limit == 1) "minute" else "minutes"}.")
+                                break
+                            }
                         } else if (handsFreePhase == "recording") {
                             val now = SystemClock.elapsedRealtime()
                             if (now - lastPaint > 65) {

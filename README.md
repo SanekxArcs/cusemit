@@ -18,7 +18,7 @@ About holds a sync panel backed by [Convex](https://convex.dev). Pressing **Crea
 
 Nothing transfers on its own. There is no polling, no subscription, and no connection held open — the app talks to Convex only while an Upload or Download button is being pressed, and Upload is disabled unless the syncable settings actually changed since the last sync.
 
-**AMOLED**, **Background**, **Clock**, and **Display** settings travel, along with saved fonts, custom colors and the Gemini API key. **Positioning**, the uploaded background image and its framing, and timers stay on each device, because a wall tablet and a phone share a look rather than a layout. `src/lib/syncableSettings.ts` holds the exact key list; a device on an older build ignores keys it does not know and keeps its own value for anything the payload omits.
+**AMOLED**, **Background**, **Clock**, and **Display** settings travel, along with saved fonts, custom colors and the Gemini API key. **Positioning**, the uploaded background image and its framing, and timers with their full-screen view stay on each device, because a wall tablet and a phone share a look rather than a layout. `src/lib/syncableSettings.ts` holds the exact key list; a device on an older build ignores keys it does not know and keeps its own value for anything the payload omits.
 
 Each upload bumps a revision. If another device uploaded since this one last synced, the upload is refused and the panel offers a download or a deliberate replace, so a stale device cannot quietly overwrite newer settings. A code is the whole credential — anyone holding it can read and write that slot — so treat it like a shared password and disconnect when done.
 
@@ -40,9 +40,15 @@ npm run dev      # the app
 npm run convex   # in a second terminal, to work on convex/
 ```
 
+## Full-screen timers
+
+Swipe left on the clock (or press the right arrow) to see a running timer across the whole screen with its name, and right to go back. Each timer that is running or paused midway gets a page; a finished timer hands the screen back to the clock. The dots, Pause and Reset hide with the other controls. Floating clocks and timers keep their own dragging.
+
+**Timers → Full screen** holds the settings: all active timers or only the one that ends first, opening by itself when a timer starts, hiding those timers on the clock page, the name's position and size, the time of day beside the timer, a progress bar, hiding empty hours, and the transition. **Auto-scroll** shows the clock and the timers in turn, 5 seconds each unless changed, and waits while a panel is open, an alarm rings or a command is being spoken.
+
 ## Voice timers
 
-Open **Voice settings**, paste your own Google AI Studio API key and choose **Check key**. Once verified, the microphone appears separately in the bottom-left corner while online. It hides with the sidebar after 10 seconds of inactivity (when auto-hide is enabled), but stays visible during recording/processing. Choose **Hold to talk** to record while pressing and release to send, or leave it off to tap once to start and again to stop. Live microphone waves appear above the button, followed by a processing spinner. A successful creation command immediately creates and starts its timer, without a confirmation step. The dark notification shows the timer name and duration/target, with **Undo** for 10 seconds to remove only that timer.
+Open **Voice settings**, paste your own Google AI Studio API key and choose **Check key**. Once verified, the microphone appears separately in the bottom-left corner while online. It hides with the sidebar after 10 seconds of inactivity (when auto-hide is enabled), but stays visible during recording/processing. Choose **Hold to talk** to record while pressing and release to send, or leave it off to tap once to start; the recording ends after 2 seconds of silence (**Stop on silence**, 1 to 5 seconds or off) or on a second tap. If nothing is said for 5 seconds the microphone closes and nothing is sent. Live microphone waves appear above the button, followed by a processing spinner. A successful creation command immediately creates and starts its timer, without a confirmation step. The dark notification shows the timer name and duration/target, with **Undo** for 10 seconds to remove only that timer.
 
 Say **“cancel last timer”** to remove the most recently added timer still present (including manually created timers), or **“cancel all timers”** to remove every timer. Both work through the microphone button and hands-free mode, in Ukrainian, Polish and English. Cancellation stops affected alarms and offers **Undo** for 10 seconds, restoring original settings, order, custom sounds and running/paused duration progress frozen at cancellation. Absolute-time timers retain their original target time. Named or ambiguous cancellation requests are not supported yet.
 
@@ -60,7 +66,7 @@ Requires internet, microphone permission, and a browser with MediaRecorder on HT
 
 1. Open **Voice settings**, save and verify your Gemini key. No separate wake-word account or API key is needed.
 2. Choose **Hey Clock** (recommended), **Computer**, or **One Plus**. Presets use the bundled English model and pre-tokenized phrase text; no voice-example recording, training or model import is required. Say the wake phrase in English; the command can use a language understood by Gemini.
-3. Enable **Hands-free listening** and close settings. The first start loads about 21 MB of runtime/model assets; allow up to 90 seconds on a slow connection. Say the wake phrase, wait for the short cue, then speak your timer command. After **1.5 seconds of silence**, Gemini interprets it, the timer starts automatically and the **Undo** toast appears. Voice-created timers auto-delete after finishing. Say “with sound” to request a chime or “without sound” for silence; an unspecified sound preference keeps the normal chime. Silence is adjustable from 1 to 3 seconds.
+3. Enable **Hands-free listening** and close settings. The first start loads about 21 MB of runtime/model assets; allow up to 90 seconds on a slow connection. Say the wake phrase, wait for the short cue, then speak your timer command. After **1.5 seconds of silence**, Gemini interprets it, the timer starts automatically and the **Undo** toast appears. Voice-created timers auto-delete after finishing. Say “with sound” to request a chime or “without sound” for silence; an unspecified sound preference keeps the normal chime. Silence is adjustable from 1 to 3 seconds. **Turn off after silence** switches listening off once the room has been quiet for 15 minutes (1 minute to 1 hour, or never); steady background noise counts as quiet.
 
 Waiting audio is processed locally by **sherpa-onnx** in a dedicated worker, never sent to Gemini or stored. Only the post-activation command is retained in memory and uploaded to Gemini. The microphone remains open while armed. An energy/noise-floor detector ends capture; it is not speaker identification or a neural VAD. Noise can trigger false wakes or delay sending. Commands have a 15-second cap; no sustained sound after 5 seconds is discarded without Gemini. The microphone button can start/send a command on the same stream.
 
@@ -102,6 +108,15 @@ The image renderer is pinned to `@vercel/og` 0.8.6: version 1.0.2 failed during 
 ## Android app
 
 `android/` holds a native Android version (Kotlin and Jetpack Compose, no WebView) with the same features: the clock and its styling, backgrounds, brightness curves, AMOLED protection, timers with alarms, voice and hands-free timers, and sync codes that work in both directions with the web app.
+
+Only the Android app can also understand commands without the internet. **Voice → Speech recognition** offers Gemini as on the web, or a model that is downloaded once and then runs on the device through sherpa-onnx:
+
+| | Download | Needs | Model |
+| --- | --- | --- | --- |
+| Light | 107 MB | any supported device | [NeMo FastConformer transducer](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/stt_multilingual_fastconformer_hybrid_large_pc), int8, under the NGC Terms of Use |
+| Accurate | 671 MB | 64-bit, 6 GB of memory | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3), int8, CC-BY-4.0 |
+
+The models are not part of this repository or the APK; the app fetches them from sherpa-onnx's GitHub release and Hugging Face and checks their SHA-256. A command is read until two readings agree, and `SpokenTimer.kt` turns the transcript into a command, in English, Polish and Ukrainian. Offline it knows today, tomorrow and the day after, but not other dates.
 
 ```sh
 cd android

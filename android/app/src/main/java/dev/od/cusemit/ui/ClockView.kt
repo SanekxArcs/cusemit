@@ -133,18 +133,22 @@ private fun measureInkLine(paint: Paint, text: String, size: Float, tabular: Boo
 }
 
 private fun layoutClock(
-    paint: Paint, s: ClockSettings, time: String, ampm: String?, topText: String?, bottomText: String?,
+    paint: Paint, s: ClockSettings, time: String, ampm: String?, topText: String?, bottomText: String?, narrowLabels: Boolean,
 ): ClockLayout {
     fun line(text: String, size: Float, isMain: Boolean = false) = measureInkLine(paint, text, size, s.tabularNums, isMain)
     val main = line(time, 100f, true)
     val lines = arrayListOf(main)
     val center = main.x + main.width / 2
+    fun label(text: String, size: Float): InkLine {
+        val natural = line(text, size)
+        return if (narrowLabels && natural.width > main.width) line(text, size * main.width / natural.width) else natural
+    }
     fun above(text: String, size: Float, opacity: Float, color: String? = null) {
-        val l = line(text, size)
+        val l = label(text, size)
         lines += l.move(center - l.x - l.width / 2, main.y - 12 - l.y - l.height, opacity, color)
     }
     fun below(text: String, size: Float, opacity: Float, color: String? = null) {
-        val l = line(text, size)
+        val l = label(text, size)
         lines += l.move(center - l.x - l.width / 2, main.y + main.height + 12 - l.y, opacity, color)
     }
     if (ampm != null && s.ampmPosition == "top") above(ampm, 32f, 0.8f)
@@ -248,6 +252,7 @@ fun rememberClockTime(twelveHour: Boolean, showSeconds: Boolean): Pair<String, S
  * the space it is given.
  *
  * @param fitted floating clocks always fill their box, whatever the position mode says.
+ * @param narrowLabels keeps the labels no wider than the time, so a long one does not shrink it.
  */
 @Composable
 fun ClockView(
@@ -258,6 +263,7 @@ fun ClockView(
     bottomText: String?,
     modifier: Modifier = Modifier,
     fitted: Boolean = false,
+    narrowLabels: Boolean = false,
     edgePaddingDp: Float = s.edgePadding.toFloat(),
     drift: Offset = Offset.Zero,
     driftMargin: Float = 0f,
@@ -266,10 +272,10 @@ fun ClockView(
     val typeface: Typeface = Fonts.typeface(s.activeFont, s.fontWeight)
     val layout = remember(
         typeface, time, ampm, topText, bottomText, s.ampmPosition, s.tabularNums,
-        s.topTextSize, s.bottomTextSize, s.topTextColor, s.bottomTextColor,
+        s.topTextSize, s.bottomTextSize, s.topTextColor, s.bottomTextColor, narrowLabels,
     ) {
         val paint = Paint().apply { this.typeface = typeface }
-        layoutClock(paint, s, time, ampm, topText, bottomText)
+        layoutClock(paint, s, time, ampm, topText, bottomText, narrowLabels)
     }
     val mode = if (reducedMotion) "none" else s.animationMode
     val pulse = s.pulseColon && !s.showSeconds && !reducedMotion

@@ -166,6 +166,24 @@ export interface ClockSettings {
   tabularNums: boolean;
   tabularNumsFallback: boolean;
 
+  // Full-screen timers, one swipe away from the clock
+  timerScreen: boolean;
+  /** 'next' shows only the timer that ends first. */
+  timerScreenWhich: 'all' | 'next';
+  timerScreenLabel: boolean;
+  timerScreenLabelPosition: 'top' | 'bottom';
+  timerScreenLabelSize: number;
+  timerScreenClock: boolean;
+  timerScreenProgress: boolean;
+  timerScreenTrimHours: boolean;
+  timerScreenHideOnClock: boolean;
+  timerScreenAutoOpen: boolean;
+  timerScreenTransition: 'slide' | 'fade' | 'none';
+  /** Clock and timers take turns by themselves. */
+  timerCarousel: boolean;
+  timerCarouselClockSeconds: number;
+  timerCarouselTimerSeconds: number;
+
   // Timers (list)
   timers: TimerConfig[];
 }
@@ -236,6 +254,20 @@ export const DEFAULT_SETTINGS: ClockSettings = {
   pulseColon: true,
   savedFonts: [],
   hiddenCuratedFonts: [],
+  timerScreen: true,
+  timerScreenWhich: 'all',
+  timerScreenLabel: true,
+  timerScreenLabelPosition: 'top',
+  timerScreenLabelSize: 26,
+  timerScreenClock: false,
+  timerScreenProgress: true,
+  timerScreenTrimHours: true,
+  timerScreenHideOnClock: false,
+  timerScreenAutoOpen: false,
+  timerScreenTransition: 'slide',
+  timerCarousel: false,
+  timerCarouselClockSeconds: 5,
+  timerCarouselTimerSeconds: 5,
   timers: [],
 };
 
